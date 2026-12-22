@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>在线 3D 工作台</title>
+<style>
+:root{color-scheme:light;--ink:#182422;--muted:#516460;--mint:#d9f3e9;--deep:#174d40;--line:#dce5e1;--bg:#f2f6f4;--paper:#fff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1120px;margin:auto;padding:32px 25px 45px}
+header{background:var(--deep);color:#fff;border-radius:20px;padding:30px 34px;margin-bottom:23px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,5vw,45px);letter-spacing:-.05em;line-height:1.22}
+header p{color:#cae7de;margin-top:8px}.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+.card{border:1px solid var(--line);background:var(--paper);border-radius:17px;padding:23px;margin-bottom:16px}
+h2{font-size:20px;margin-bottom:14px}h3{font-size:15px;margin:16px 0 8px}
+.field{display:grid;gap:5px;font-weight:600}.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.stack{display:grid;gap:13px}
+input,select,textarea,button{font:inherit}input:not([type=checkbox]),select,textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid #bdcec7;border-radius:8px;color:var(--ink);background:#fbfdfc}
+textarea{min-height:88px;resize:vertical}small,.sub,footer{color:var(--muted);font-size:13px}
+.check{display:flex;align-items:center;gap:7px}.check input{accent-color:var(--deep)}
+button{cursor:pointer;border:1px solid #adc6be;border-radius:8px;padding:8px 12px;color:var(--deep);background:#f4faf7;font-weight:650}
+button.primary{background:var(--deep);color:#fff;border-color:var(--deep)}button:disabled{opacity:.53;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #338d72;outline-offset:2px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}a{color:#145f4e}.message{border-radius:8px;background:var(--mint);padding:9px 12px;overflow-wrap:anywhere}.message.error{background:#ffe5e1;color:#7c251b}
+pre{padding:10px;background:var(--bg);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:250px;overflow:auto;font-size:12px}
+details summary{cursor:pointer;font-weight:600}details>div{margin-top:12px}.asset{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:12px 0}
+.crop-coordinates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.crop-assign{align-items:end}#cropCanvas{display:block;width:100%;height:auto;background:#e7ece9;border-radius:8px;touch-action:none;cursor:crosshair}
+#preview img{display:block;width:100%;max-height:270px;object-fit:contain;background:var(--bg);border-radius:9px}.raw{margin-top:15px}
+.provider-nav{margin-bottom:16px}.estimate strong{font-size:20px}.quote-items{margin:4px 0;padding-left:20px}
+.result-actions{margin-top:12px}#trPreview img{display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:8px}
+.submission-tools{margin-bottom:10px}.submission-note{overflow-wrap:anywhere}
+.submission-tools button[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.submission-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.submission-item{min-width:0;display:grid;align-content:start;gap:4px;padding:8px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere}
+.submission-item strong{font-size:13px}.submission-item small{line-height:1.4}
+.submission-text{grid-column:1/-1}.submission-text p{max-height:10em;overflow:auto;white-space:pre-wrap;font-size:13px}
+.submission-thumb{display:block;width:100%;padding:0;overflow:hidden;background:var(--bg);aspect-ratio:4/3;cursor:zoom-in}
+.submission-thumb img{display:block;width:100%;height:100%;object-fit:contain}
+.preview-dialog{width:min(92vw,960px);max-height:94vh;border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--ink)}
+.preview-dialog::backdrop{background:#12221dcc}.preview-dialog .actions{justify-content:space-between;margin-bottom:12px}
+.preview-dialog img{display:block;max-width:100%;max-height:78vh;object-fit:contain;margin:auto}
+body:has(.preview-dialog[open]){overflow:hidden}
+.history-entry{align-items:flex-start;overflow-wrap:anywhere}.history-entry .stack{gap:3px}
+footer{display:flex;flex-wrap:wrap;gap:12px}
+@media(max-width:750px){.grid{grid-template-columns:1fr}main{padding:18px 14px}header{padding:24px}.card{padding:17px}}
+@media(max-width:390px){.split{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+<main>
+<header><h1>在线 3D 工作台</h1><p>腾讯 TokenHub 与 Tripo · 提交任务、查看结果、保存模型</p></header>
+<div id="launch" class="card message error" hidden>Windows 请双击随附的 Start-Hy3D.bat，以打开可提交任务的本地页面。</div>
+<nav class="actions provider-nav" aria-label="3D 服务">
+<button id="showHy" type="button" class="primary" aria-pressed="true">混元</button>
+<button id="showTripo" type="button" aria-pressed="false">Tripo</button>
+</nav>
+<section class="card" aria-labelledby="profileTitle">
+<h2 id="profileTitle">用户配置</h2>
+<div class="stack">
+<p class="sub">保存两家的密钥、参数和历史产物链接。配置只记录链接和任务信息，不包含导入图片或模型文件。</p>
+<div class="actions">
+<button id="saveProfile" type="button">保存到本机</button>
+<button id="exportProfile" type="button">导出 JSON</button>
+<button id="importProfile" type="button">导入 JSON</button>
+<button id="forgetProfile" type="button">清除本机配置和历史</button>
+</div>
+<input id="profileFile" type="file" accept=".json,application/json" hidden>
+<small>配置中的密钥和有签名的下载链接为明文，请妥善保管。</small>
+<div id="profileStatus" class="message" role="status" hidden></div>
+</div>
+</section>
+<details class="card" id="historyPanel">
+<summary>历史产物</summary>
+<div class="stack">
+<div class="actions"><label class="field">平台<select id="historyFilter"><option value="all">全部</option><option value="hy">混元</option><option value="tripo">Tripo</option></select></label><span class="sub" id="historyCount"></span></div>
+<p class="sub">保留最近 200 条以内的记录。按任务 ID 查询已有产物，可将其加入历史。云端链接会过期。</p>
+<p class="sub" id="historyMessage" role="status"></p>
+<div id="historyList"></div>
+<div class="actions"><button id="historyMore" type="button" hidden>显示更多</button></div>
+</div>
+</details>
+<div class="grid" id="hyPanel">
+<div>
+<section class="card" aria-labelledby="connect">
+<h2 id="connect">连接与输入</h2>
+<div class="stack">
+<label class="field">TokenHub API Key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴腾讯 TokenHub API Key"></label>
+<div class="split">
+<label class="field">模型<select id="model"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
+<label class="field">输入方式<select id="mode"></select></label>
+</div>
+<label id="promptField" class="field">文字描述<textarea id="prompt" maxlength="1024" placeholder="描述主体、服装和配色"></textarea></label>
+<label id="fileField" class="field">本地图片<input id="image" type="file" accept="image/png,image/jpeg,image/webp"><small>JPG、PNG 或 WebP，每边 128–5000 像素。</small></label>
+<label id="urlField" class="field"><span id="urlLabel">图片链接</span><input id="imageUrl" type="url" placeholder="https://…"></label>
+<div id="multiField" class="stack" hidden><p class="sub">至少填一个额外视角。链接须可从腾讯端访问，额外视角使用 JPG 或 PNG。</p><div id="views" class="split"></div></div>
+<div id="localMultiField" class="stack" hidden>
+<p class="sub">每个视角选一张独立 JPG 或 PNG。正面必填，再选至少一个额外视角。文件会上传到你自己的 COS 存储桶。</p>
+<div id="hyViewsMount"><div id="sharedMulti" class="stack">
+<label class="field">正面<input id="local-front" type="file" accept="image/png,image/jpeg"></label>
+<div id="localViews" class="split"></div>
+<details id="cropTools"><summary>从一张图手动裁出多个视角</summary>
+<div class="stack">
+<label class="field">导入三视图或多视图原图<input id="cropSource" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<div id="cropEditor" class="stack" hidden>
+<p class="sub">在图上拖出矩形，或输入像素坐标。每次把选区填入一个视角。</p>
+<canvas id="cropCanvas" aria-label="拖动以框选裁切区域"></canvas>
+<div class="crop-coordinates">
+<label class="field">左边 X<input id="cropX" type="number" min="0" step="1"></label>
+<label class="field">上边 Y<input id="cropY" type="number" min="0" step="1"></label>
+<label class="field">宽度<input id="cropW" type="number" min="1" step="1"></label>
+<label class="field">高度<input id="cropH" type="number" min="1" step="1"></label>
+</div>
+<div class="split crop-assign">
+<label class="field">填入视角<select id="cropView"></select></label>
+<button type="button" id="applyCrop" disabled>将裁切填入视角</button>
+</div>
+</div>
+<p id="cropStatus" class="sub" role="status"></p>
+</div>
+</details>
+</div></div>
+<details id="cosDetails" open><summary>腾讯 COS 设置</summary><div class="stack">
+<div class="split">
+<label class="field">存储桶全名<input id="cosBucket" placeholder="例如 hy3d-assets-1250000000" autocomplete="off" spellcheck="false"></label>
+<label class="field">地域<input id="cosRegion" placeholder="例如 ap-guangzhou" autocomplete="off" spellcheck="false"><small>填地域代码，如广州填 ap-guangzhou。</small></label>
+<label class="field">COS SecretId<input id="cosId" type="password" autocomplete="off" spellcheck="false"></label>
+<label class="field">COS SecretKey<input id="cosKey" type="password" autocomplete="off" spellcheck="false"></label>
+</div>
+<label class="field">会话 Token（临时密钥需要）<input id="cosToken" type="password" autocomplete="off" spellcheck="false"></label>
+<p class="sub">可使用私有桶。工作台生成有效期 24 小时的读取链接；已上传的源图可在 COS 删除或通过生命周期规则清理。</p>
+</div></details>
+</div>
+<p class="sub" id="modelNote"></p>
+</div>
+</section>
+<section class="card" aria-labelledby="parameters">
+<h2 id="parameters">生成参数</h2>
+<div class="stack">
+<div class="split">
+<label class="field">生成方式<select id="generation"></select></label>
+<label class="field">输出格式<select id="format"><option value="">腾讯默认</option><option value="fbx">FBX</option><option value="stl">STL</option><option value="usdz">USDZ</option></select></label>
+</div>
+<p class="sub" id="formatNote"></p>
+<div class="split">
+<label class="field" id="facesField">目标面数<input id="faces" type="number" step="1" placeholder="腾讯默认"><small id="faceNote"></small></label>
+<label class="field" id="polyField" hidden>多边形类型<select id="polygon"><option value="triangle">三角面</option><option value="quadrilateral">四边面与三角面</option></select></label>
+</div>
+<div class="actions">
+<label class="check" id="pbrField"><input id="pbr" type="checkbox">PBR 材质</label>
+<label class="check" id="strictField"><input id="strict" type="checkbox">严格按目标面数</label>
+</div>
+<details id="textureField"><summary>3.6 贴图选项</summary>
+<div class="stack">
+<div class="split">
+<label class="field">分辨率<select id="resolution"><option value="4k">4K</option><option value="2k">2K</option><option value="8k">8K</option></select></label>
+<label class="field">贴图格式<select id="textureFormat"><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option></select></label>
+</div>
+<div class="actions"><label class="check"><input id="seamless" type="checkbox">优先减少接缝</label><label class="check"><input id="lighting" type="checkbox">烘焙输入图光照</label></div>
+<label class="field" id="aoField" hidden>环境光遮蔽强度<input id="ao" type="number" min="0" max="1" step="any" value="0"></label>
+</div>
+</details>
+</div>
+</section>
+</div>
+<aside>
+<section class="card" aria-labelledby="hySubmitPreviewTitle">
+<h2 id="hySubmitPreviewTitle">提交预览</h2>
+<div id="hySubmitPreview">
+<div class="actions submission-tools" hidden>
+<button type="button" data-view="draft" aria-pressed="true">待提交</button>
+<button type="button" data-view="submitted" aria-pressed="false">已提交</button>
+</div>
+<p class="sub submission-note" data-preview-note></p>
+<div class="submission-items" data-preview-items></div>
+</div>
+</section>
+<section class="card" aria-labelledby="hyQuoteTitle">
+<h2 id="hyQuoteTitle">费用预估</h2>
+<div class="stack">
+<div class="message estimate" aria-live="polite">
+<strong id="hyQuote"></strong>
+<ul class="quote-items" id="hyQuoteItems"></ul><label class="field">预算次数（仅估算）<input type="number" min="1" max="10000" value="1" id="hyCount"></label><strong id="hyTotal"></strong>
+<small id="hyQuoteNote"></small>
+<small> · <a href="https://cloud.tencent.com/document/product/1823/130055/" target="_blank" rel="noopener">腾讯价目表</a> · <a href="https://cloud.tencent.com/announce/detail/2611" target="_blank" rel="noopener">3.6 调价公告</a></small>
+</div>
+<div class="actions"><button class="primary" id="submit" type="button">提交任务</button></div>
+</div>
+</section>
+<section class="card" aria-labelledby="jobs">
+<h2 id="jobs">任务状态</h2>
+<div class="stack">
+<div class="split">
+<label class="field">查询模型<select id="queryModel"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
+<label class="field">任务 ID<input id="job" spellcheck="false" placeholder="提交后自动填入"></label>
+</div>
+<div class="actions"><button id="query" type="button">查询任务</button><button id="stop" type="button" disabled>停止轮询</button></div>
+<div id="status" class="message" role="status" aria-live="polite">等待提交任务</div>
+<small id="requestId"></small>
+<div class="actions"><button id="check" type="button">检测连接</button><small id="connection" role="status"></small></div>
+<details id="rawDetails" hidden><summary>接口响应</summary><pre id="raw"></pre></details>
+</div>
+</section>
+<section class="card" aria-labelledby="assetTitle">
+<h2 id="assetTitle">生成结果</h2>
+<div class="stack">
+<label class="field">文件名前缀<input id="prefix" value="hunyuan-3d" maxlength="80"></label>
+<p class="sub">保存时可选择文件名和目录。若浏览器没有保存对话框功能，文件会进入浏览器配置的下载目录。</p>
+<p class="sub" id="assetNote">任务完成后可预览和下载生成结果。</p>
+<div id="preview" hidden></div>
+<div id="assets" hidden></div>
+</div>
+</section>
+</aside>
+</div>
+<div class="grid" id="tripoPanel" hidden>
+<div>
+<section class="card" aria-labelledby="trTitle">
+<h2 id="trTitle">连接与输入</h2>
+<div class="stack">
+<label class="field">Tripo API Key<input id="trKey" type="password" autocomplete="off" spellcheck="false"></label>
+<label class="field">任务类型<select id="trAction"></select></label>
+<p class="sub" id="trDescription"></p>
+<div id="trInputFields" class="stack"></div>
+<div id="trViewsMount" hidden></div>
+<div id="trLinks" class="split" hidden></div>
+<a id="trDocs" target="_blank" rel="noopener">接口文档</a>
+</div>
+</section>
+<section class="card" id="trParameters" aria-labelledby="trParametersTitle">
+<h2 id="trParametersTitle">生成参数</h2>
+<div id="trFields" class="stack"></div>
+</section>
+</div>
+<aside>
+<section class="card" aria-labelledby="trSubmitPreviewTitle">
+<h2 id="trSubmitPreviewTitle">提交预览</h2>
+<div id="trSubmitPreview">
+<div class="actions submission-tools" hidden>
+<button type="button" data-view="draft" aria-pressed="true">待提交</button>
+<button type="button" data-view="submitted" aria-pressed="false">已提交</button>
+</div>
+<p class="sub submission-note" data-preview-note></p>
+<div class="submission-items" data-preview-items></div>
+</div>
+</section>
+<section class="card" aria-labelledby="trQuoteTitle">
+<h2 id="trQuoteTitle">费用预估</h2>
+<div class="stack">
+<div class="message estimate" aria-live="polite">
+<strong id="trQuote"></strong>
+<ul class="quote-items" id="trQuoteItems"></ul><label class="field">预算次数（仅估算）<input type="number" min="1" max="10000" value="1" id="trCount"></label><strong id="trTotal"></strong>
+<small>人民币公开价估算 · 核对于 2026-12-22 · <a href="https://developers.tripo3d.com/zh/pricing" target="_blank" rel="noopener">官方价目表</a></small>
+</div>
+<div class="actions"><button id="trSubmit" class="primary" type="button">提交任务</button></div>
+</div>
+</section>
+<section class="card" aria-labelledby="trJobTitle">
+<h2 id="trJobTitle">任务状态</h2>
+<div class="stack">
+<label class="field">任务 ID<input id="trJob" spellcheck="false" autocomplete="off" placeholder="提交后自动填入"></label>
+<div class="actions"><button id="trQuery" type="button">查询任务</button><button id="trStop" type="button" disabled>停止轮询</button><button id="trBalance" type="button">查询余额</button></div>
+<p class="sub" id="trBalanceNote" role="status"></p>
+<div class="actions"><button id="trCheck" type="button">检测连接</button><small id="trConnection" role="status"></small></div>
+<div class="message" id="trStatus" role="status">等待提交任务</div>
+<p class="sub" id="trCost"></p>
+<p class="sub" id="trExpiry"></p>
+</div>
+</section>
+<section class="card" aria-labelledby="trAssetTitle">
+<h2 id="trAssetTitle">生成结果</h2>
+<div class="stack">
+<label class="field">文件名前缀<input id="trPrefix" value="tripo-3d" maxlength="80"></label>
+<p class="sub">保存时可选择文件名和目录。若浏览器没有保存对话框功能，文件会进入浏览器配置的下载目录。</p>
+<p class="sub" id="trAssetNote">任务完成后可预览和下载生成结果。</p>
+<div id="trPreview" hidden></div>
+<div id="trAssets"></div>
+<div class="actions" id="trNext"></div>
+</div>
+</section>
+</aside>
+</div>
+<footer aria-label="服务官网"><a href="https://console.cloud.tencent.com/tokenhub" target="_blank" rel="noopener">腾讯混元 TokenHub</a><a href="https://developers.tripo3d.com/zh" target="_blank" rel="noopener">Tripo 开发者平台</a></footer>
+<dialog id="submitImageDialog" class="preview-dialog" aria-labelledby="submitImageTitle">
+<div class="actions"><strong id="submitImageTitle">图片预览</strong><form method="dialog"><button type="submit" autofocus>关闭预览</button></form></div>
+<img alt="">
+</dialog>
+</main>
+<script src="tripo.js"></script>
+<script src="workbench.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const viewNames = {left:"左侧",right:"右侧",back:"背面",top:"顶部",bottom:"底部",left_front:"左前 45°",right_front:"右前 45°"};
+const modes = {file:"本地图片",url:"图片链接",multi:"多视图链接",localMulti:"本地多视图",text:"文字描述"};
+const generations = {Normal:"带贴图",Geometry:"白模",LowPoly:"低模拓扑",Sketch:"草图生成"};
+const statuses = {queued:"排队中",in_progress:"生成中",completed:"生成完成",failed:"生成失败"};
+let timer = 0;
+let polling = false;
+let busy = false;
+let currentAssets = [];
+const hySubmitted = new Map();
+
+for (const [view, name] of Object.entries(viewNames)) {
+  const label = document.createElement("label");
+  label.className = "field";
+  label.textContent = name;
+  const input = document.createElement("input");
+  input.type = "url";
+  input.placeholder = "https://…";
+  input.id = "view-" + view;
+  label.append(input);
+  $("views").append(label);
+  const localLabel = document.createElement("label");
+  localLabel.className = "field";
+  localLabel.textContent = name;
+  const localInput = document.createElement("input");
+  localInput.type = "file";
+  localInput.accept = "image/png,image/jpeg";
+  localInput.id = "local-" + view;
+  localLabel.append(localInput);
+  $("localViews").append(localLabel);
+}
+
+const cropViews = {front:"正面",...viewNames};
+const previewCanvas = $("cropCanvas");
+const cropFields = ["cropX","cropY","cropW","cropH"].map($);
+let sourceBitmap = null;
+let sourceRevision = 0;
+let dragStart = null;
+let cropping = false;
+for (const [view,name] of Object.entries(cropViews)) $("cropView").add(new Option(name,view));
+
+function cropRectangle() {
+  if (!sourceBitmap || cropFields.some(field => !field.value || !field.checkValidity())) return null;
+  const [x,y,width,height] = cropFields.map(field => Number(field.value));
+  if (x + width > sourceBitmap.width || y + height > sourceBitmap.height) return null;
+  return {x,y,width,height};
+}
+
+function drawCrop() {
+  const context = previewCanvas.getContext("2d");
+  if (sourceBitmap) {
+    const w = previewCanvas.width;
+    const h = previewCanvas.height;
+    context.clearRect(0,0,w,h);
+    context.drawImage(sourceBitmap,0,0,w,h);
+    const rectangle = cropRectangle();
+    if (rectangle) {
+      const scaleX = w / sourceBitmap.width;
+      const scaleY = h / sourceBitmap.height;
+      const {x,y,width,height} = rectangle;
+      context.fillStyle = "#44bc9560";
+      context.fillRect(x*scaleX,y*scaleY,width*scaleX,height*scaleY);
+      context.lineWidth = 2;
+      context.strokeStyle = "#006b52";
+      context.strokeRect(x*scaleX,y*scaleY,width*scaleX,height*scaleY);
+    }
+  }
+  const rectangle = cropRectangle();
+  $("applyCrop").disabled = cropping || !rectangle;
+}
+
+$("cropSource").addEventListener("change",async () => {
+  const revision = ++sourceRevision;
+  dragStart = null;
+  sourceBitmap?.close();
+  sourceBitmap = null;
+  $("cropEditor").hidden = true;
+  $("cropStatus").textContent = "";
+  for (const field of cropFields) field.value = "";
+  const file = $("cropSource").files[0];
+  if (!file) return;
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch {
+    if (revision === sourceRevision) $("cropStatus").textContent = "无法打开这张图片。";
+    return;
+  }
+  if (revision !== sourceRevision) {
+    bitmap.close();
+    return;
+  }
+  const scale = Math.min(1,680/bitmap.width,480/bitmap.height);
+  previewCanvas.width = Math.max(1,Math.round(bitmap.width*scale));
+  previewCanvas.height = Math.max(1,Math.round(bitmap.height*scale));
+  sourceBitmap = bitmap;
+  $("cropEditor").hidden = false;
+  drawCrop();
+});
+
+function cropPoint(event) {
+  const bounds = previewCanvas.getBoundingClientRect();
+  const coordinate = (offset,length,limit) => Math.round(Math.max(0,Math.min(1,offset/length))*limit);
+  return [
+    coordinate(event.clientX-bounds.left,bounds.width,sourceBitmap.width),
+    coordinate(event.clientY-bounds.top,bounds.height,sourceBitmap.height)
+  ];
+}
+
+function selectCrop(event) {
+  const [x,y] = cropPoint(event);
+  const [startX,startY] = dragStart;
+  const coordinates = [Math.min(x,startX),Math.min(y,startY),Math.abs(x-startX),Math.abs(y-startY)];
+  cropFields.forEach((field,index) => { field.value = coordinates[index]; });
+  drawCrop();
+}
+
+previewCanvas.addEventListener("pointerdown",event => {
+  if (!sourceBitmap || event.button !== 0 || dragStart) return;
+  dragStart = cropPoint(event);
+  previewCanvas.setPointerCapture(event.pointerId);
+  selectCrop(event);
+});
+previewCanvas.addEventListener("pointermove",event => {
+  if (dragStart && previewCanvas.hasPointerCapture(event.pointerId)) selectCrop(event);
+});
+previewCanvas.addEventListener("pointerup",event => {
+  if (dragStart && previewCanvas.hasPointerCapture(event.pointerId)) {
+    selectCrop(event);
+    dragStart = null;
+  }
+});
+previewCanvas.addEventListener("lostpointercapture",() => { dragStart = null; });
+for (const field of cropFields) field.addEventListener("input",drawCrop);
+
+$("applyCrop").onclick = async () => {
+  const rectangle = cropRectangle();
+  if (!rectangle || cropping) return;
+  const {x,y,width,height} = rectangle;
+  if (Math.min(width,height) <= 128 || Math.max(width,height) >= 5000) {
+    $("cropStatus").textContent = "裁切图片的两边都必须大于 128 且小于 5000 像素。";
+    return;
+  }
+  const view = $("cropView").value;
+  const revision = sourceRevision;
+  const target = $("local-" + view);
+  const before = target.files[0];
+  cropping = true;
+  drawCrop();
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(sourceBitmap,x,y,width,height,0,0,width,height);
+    const encode = (type,quality) => new Promise(resolve => canvas.toBlob(resolve,type,quality));
+    let blob = await encode("image/png");
+    if (blob?.size >= 8000000) {
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0,0,width,height);
+      blob = await encode("image/jpeg",0.93);
+    }
+    if (revision !== sourceRevision || before !== target.files[0]) return;
+    if (!blob || blob.size >= 8000000) throw new Error("裁切文件超过 8 MB，请缩小选区。");
+    const transfer = new DataTransfer();
+    const extension = blob.type === "image/jpeg" ? "jpg" : "png";
+    transfer.items.add(new File([blob],`${view}-crop.${extension}`,{type:blob.type}));
+    target.files = transfer.files;
+    target.dispatchEvent(new Event("change",{bubbles:true}));
+    $("cropStatus").textContent = `已填入${cropViews[view]} · ${width} × ${height} 像素`;
+  } catch (error) {
+    $("cropStatus").textContent = error.message || "裁切失败。";
+  } finally {
+    cropping = false;
+    drawCrop();
+  }
+};
+
+function populate(select, values, labels) {
+  const previous = select.value;
+  select.replaceChildren(...values.map(v => new Option(labels[v], v)));
+  if (values.includes(previous)) select.value = previous;
+}
+
+function availableGenerations(model) {
+  if (model === "hy-3d-3.6") return ["Normal", "Geometry"];
+  if (model === "hy-3d-3.0") return ["Normal", "Geometry", "LowPoly", "Sketch"];
+  return ["Normal", "Geometry", "Sketch"];
+}
+
+function availableModes(model, generation) {
+
+  if (generation === "Sketch") return ["file", "url"];
+  return ["file", "url", "localMulti", "multi", "text"];
+}
+
+function updateForm() {
+  const model = $("model").value;
+  const latest = model === "hy-3d-3.6";
+  populate($("generation"), availableGenerations(model), generations);
+  const generation = $("generation").value;
+  populate($("mode"), availableModes(model, generation), modes);
+  const mode = $("mode").value;
+  $("promptField").hidden = mode !== "text" && generation !== "Sketch";
+  $("fileField").hidden = mode !== "file";
+  $("urlField").hidden = !["url","multi"].includes(mode);
+  $("urlLabel").textContent = mode === "multi" ? "正面图片链接" : "图片链接";
+  $("multiField").hidden = mode !== "multi";
+  $("localMultiField").hidden = mode !== "localMulti";
+  $("modelNote").textContent = latest ? "3.6 支持文字、单图或多视图输入。" :
+    generation === "Sketch" ? "上传线稿，可附加文字描述。" : "支持文字、单图或多视图输入。";
+  $("facesField").hidden = generation === "LowPoly";
+  $("polyField").hidden = generation !== "LowPoly";
+  const min = latest ? 1000 : 3000;
+  const max = latest ? 2000000 : 1500000;
+  $("faces").min = min;
+  $("faces").max = max;
+  $("faceNote").textContent = `${min.toLocaleString()}–${max.toLocaleString()}，默认 ${latest ? "2,000,000" : "500,000"}。`;
+  $("pbrField").hidden = generation === "Geometry";
+  $("strictField").hidden = !latest;
+  $("textureField").hidden = !latest || generation !== "Normal";
+  $("aoField").hidden = !["multi","localMulti"].includes(mode);
+  $("formatNote").textContent = generation === "Geometry" ? "白模默认返回 GLB。" :
+    "默认返回 GLB 和 OBJ 文件组。需要 GLB 时保持默认。";
+  updateHyQuote();
+}
+
+function hyBillingInput() {
+  return {model:$("model").value, mode:$("mode").value, generation:$("generation").value,
+    resolution:$("resolution").value,faces:$("faces").value,pbr:$("pbr").checked,format:$("format").value};
+}
+
+function budget(id,cents) {
+  const count = $(id+"Count");
+  const render = () => {
+    $(id+"Total").textContent = cents == null ? "" : count.value && count.checkValidity()
+      ? "合计 "+yuan(cents*count.valueAsNumber) : "请输入 1–10000 的整数";
+  };
+  count.oninput = render;
+  render();
+}
+function updateHyQuote() {
+  const input = hyBillingInput();
+  const items = hyQuote(input);
+  const points = items.reduce((sum,[,count]) => sum+count,0);
+  budget("hy",hyCreditsToCents(points));
+  $("hyQuote").textContent = `预计 ${yuan(hyCreditsToCents(points))}／次 · ${points} 积分`;
+  $("hyQuoteItems").replaceChildren(...items.map(([label,count]) => {
+    const item = document.createElement("li");
+    item.textContent = `${label} · ${count} 积分`;
+    return item;
+  }));
+  const rule = input.model === "hy-3d-3.6" ? (Date.now() >= HY_RATE_CHANGE ? " · 12 月 8 日起价目" : " · 12 月 8 日前价目") : "";
+  const cos = input.mode === "localMulti" ? " · 未含 COS 存储及流量费用" : "";
+  $("hyQuoteNote").textContent = "公开价估算，未计账号折扣或免费额度"+rule+cos;
+}
+$("model").addEventListener("change", updateForm);
+$("generation").addEventListener("change", updateForm);
+$("mode").addEventListener("change", updateForm);
+updateForm();
+for (const id of ["resolution","format","faces","pbr"]) $(id).addEventListener("input",updateHyQuote);
+window.addEventListener("focus",updateHyQuote);
+const untilHyRateChange = HY_RATE_CHANGE - Date.now();
+if (untilHyRateChange > 0 && untilHyRateChange <= 2_147_483_647) {
+  setTimeout(updateHyQuote,untilHyRateChange);
+}
+
+const profileStorageKey = "hy3d-tokenhub-studio.profile";
+const profileFields = [
+  "key", "cosId", "cosKey", "cosToken", "cosBucket", "cosRegion",
+  "model", "generation", "mode", "prompt", "format", "faces", "polygon", "pbr", "strict",
+  "resolution", "textureFormat", "seamless", "lighting", "ao",
+  "cropView", "queryModel", "prefix"
+].map($);
+const profileLimit = 1024 * 1024;
+
+function profileStatus(message, error = false) {
+  const output = $("profileStatus");
+  output.textContent = message;
+  output.classList.toggle("error", error);
+  output.hidden = false;
+}
+
+function encodeProfile(includeHistory = true) {
+  const settings = Object.fromEntries(profileFields.map(field =>
+    [field.id, field.type === "checkbox" ? field.checked : field.value]));
+  const json = JSON.stringify({app:"hy3d-tokenhub-studio", version:3, settings, tripo:tripo.profile(),
+    history:includeHistory ? taskHistory.export() : undefined});
+  if (new Blob([json]).size > profileLimit) throw new Error("配置超过 1 MB。");
+  return json;
+}
+
+function restoreProfile(json) {
+  const profile = JSON.parse(json);
+  const settings = profile?.settings;
+  if (profile?.app !== "hy3d-tokenhub-studio" || ![1, 2, 3].includes(profile.version) ||
+      !settings || typeof settings !== "object" || Array.isArray(settings)) {
+    throw new Error("配置格式或版本不受支持。");
+  }
+  const tripoSettings = profile.version >= 2 ? tripo.validateProfile(profile.tripo) : null;
+  const history = profile.version === 3 && profile.history !== undefined ? taskHistory.validate(profile.history) : [];
+  // Validate the complete snapshot before changing the form. Only known settings are read.
+  for (const field of profileFields) {
+    const value = settings[field.id];
+    if (!Object.hasOwn(settings, field.id) ||
+        typeof value !== (field.type === "checkbox" ? "boolean" : "string")) {
+      throw new Error(`配置缺少有效的 ${field.id} 设置。`);
+    }
+    if (field.type === "select-one" && !["generation", "mode"].includes(field.id) &&
+        !Array.from(field.options).some(option => option.value === value)) {
+      throw new Error(`配置中的 ${field.id} 选项不受支持。`);
+    }
+  }
+  if (!availableGenerations(settings.model).includes(settings.generation) ||
+      !availableModes(settings.model, settings.generation).includes(settings.mode)) {
+    throw new Error("配置中的生成方式或输入方式与模型不兼容。");
+  }
+  for (const field of profileFields) {
+    const value = settings[field.id];
+    if (field.type === "checkbox") field.checked = value;
+    else field.value = value;
+    // Available generation and input options depend on the selections restored before them.
+    if (["model", "generation", "mode"].includes(field.id)) updateForm();
+  }
+  if (tripoSettings) tripo.restore(tripoSettings);
+  taskHistory.merge(history);
+  updateHyQuote();
+  refreshHyPreview();
+}
+
+$("saveProfile").onclick = () => {
+  try {
+    const encoded = encodeProfile(false);
+    taskHistory.save();
+    localStorage.setItem(profileStorageKey,encoded);
+    profileStatus("已保存。下次用同一浏览器打开同一本地地址时会自动恢复。");
+  } catch {
+    profileStatus("无法保存到浏览器。可以使用「导出 JSON」备份。", true);
+  }
+};
+
+$("exportProfile").onclick = () => {
+  try {
+    const url = URL.createObjectURL(new Blob([encodeProfile()], {type:"application/json"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "hy3d-tokenhub-profile.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    profileStatus("已导出配置，请妥善保管含密钥的 JSON。");
+  } catch {
+    profileStatus("导出失败。请检查配置长度和浏览器下载设置。", true);
+  }
+};
+
+$("importProfile").onclick = () => $("profileFile").click();
+$("profileFile").onchange = async () => {
+  const file = $("profileFile").files[0];
+  $("profileFile").value = "";
+  if (!file) return;
+  try {
+    if (file.size > profileLimit) throw new Error("配置文件超过 1 MB。");
+    const json = await file.text();
+    if (busy || polling || tripo.isBusy()) throw new Error("请等待当前请求完成或停止轮询后再导入。");
+    restoreProfile(json);
+    profileStatus("已导入到当前页面。需要下次自动恢复时，请点击「保存到本机」。");
+  } catch (error) {
+    profileStatus(error instanceof SyntaxError ? "无法读取 JSON 配置。" : error.message, true);
+  }
+};
+
+$("forgetProfile").onclick = () => {
+  try {
+    localStorage.removeItem(profileStorageKey);
+    taskHistory.forget();
+    profileStatus("已清除本机配置和历史。当前页面仍可继续使用。");
+  } catch {
+    profileStatus("无法访问浏览器存储。", true);
+  }
+};
+
+
+function validUrl(raw, label) {
+  let parsed;
+  try { parsed = new URL(raw); } catch { throw new Error(`${label}需要有效的 HTTP 或 HTTPS 链接。`); }
+  if (!["http:","https:"].includes(parsed.protocol) || parsed.username || parsed.password) {
+    throw new Error(`${label}需要有效的 HTTP 或 HTTPS 链接。`);
+  }
+  return parsed.href;
+}
+
+async function localImage(file) {
+  if (!file || !["image/jpeg","image/png","image/webp"].includes(file.type))
+    throw new Error("请选择 JPG、PNG 或 WebP 图片。");
+  if (4 * Math.ceil(file.size / 3) > 6000000) throw new Error("图片 Base64 编码后超过 6 MB，请先压缩。");
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); } catch { throw new Error("图片无法解码。"); }
+  const {width, height} = bitmap;
+  bitmap.close();
+  if (Math.min(width,height) < 128 || Math.max(width,height) > 5000)
+    throw new Error("图片的两边均须在 128–5000 像素之间。");
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("无法读取图片。"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function requestField(id,label,{optional=false,limit=4096,pattern,format}={}) {
+  const field = $(id);
+  const value = field.value.trim();
+  let message = "";
+  if (!value) {
+    if (!optional) message = `请填写${label}。`;
+  } else if (!/^[!-~]+$/.test(value) || value.length > limit) {
+    message = `${label}含空格、中文或其他无效字符。请只粘贴该栏的值。`;
+  } else if (pattern && !pattern.test(value)) {
+    message = format;
+  }
+  if (message) {
+    field.focus();
+    throw new Error(message);
+  }
+  return value;
+}
+
+async function multiViewFiles(viewFiles) {
+  if (viewFiles[0]?.view !== "front" || viewFiles.length < 2)
+    throw new Error("请选择正面图片和至少一个额外视角。");
+  const settings = {
+    "X-COS-Bucket":requestField("cosBucket","COS 存储桶全名",{
+      pattern:/^[a-z0-9][a-z0-9-]{0,59}-[0-9]{5,20}$/,
+      format:"COS 存储桶全名须包含 -APPID，例如 hy3d-assets-1250000000。"
+    }),
+    "X-COS-Region":requestField("cosRegion","COS 地域代码",{
+      pattern:/^[a-z]{2}(?:-[a-z0-9]+){1,4}$/,
+      format:"请填写 COS 地域代码，例如广州填 ap-guangzhou。"
+    }),
+    "X-COS-Secret-Id":requestField("cosId","COS SecretId"),
+    "X-COS-Secret-Key":requestField("cosKey","COS SecretKey"),
+    "X-COS-Token":requestField("cosToken","COS 会话 Token",{optional:true,limit:8192})
+  };
+  for (const {label:name,file} of viewFiles) {
+    if (!["image/jpeg","image/png"].includes(file.type) || file.size >= 8000000)
+      throw new Error(`${name}必须为小于 8 MB 的 JPG 或 PNG。`);
+    let bitmap;
+    try { bitmap = await createImageBitmap(file); } catch { throw new Error(`${name}图片无法解码。`); }
+    const {width,height} = bitmap;
+    bitmap.close();
+    if (Math.min(width,height) <= 128 || Math.max(width,height) >= 5000)
+      throw new Error(`${name}图片每边必须大于 128 且小于 5000 像素。`);
+  }
+  const urls = [];
+  for (const {view,label:name,file} of viewFiles) {
+    status(`正在上传${name}到你的 COS…`);
+    const response = await fetch("/api/cos-upload",{
+      method:"POST", headers:{...settings,"Content-Type":file.type}, body:file
+    });
+    const data = await response.json();
+    if (!response.ok || !data.url)
+      throw new Error(`${name}上传失败 · ${data.code || response.status} · ${data.message || "未返回图片链接"}`);
+    urls.push({view_type:view,view_image_url:validUrl(data.url,"COS 图片")});
+  }
+  return {image_url:urls[0].view_image_url,multi_view_images:urls.slice(1)};
+}
+
+function hySubmissionInputs() {
+  const mode = $("mode").value;
+  const generation = $("generation").value;
+  const prompt = mode === "text" || generation === "Sketch" ? $("prompt").value.trim() : "";
+  let views = [];
+  if (mode === "localMulti") {
+    views = submissionViews(cropViews,view => $("local-"+view).files[0]);
+  } else if (mode === "multi" || mode === "url") {
+    views = submissionViews(mode === "multi" ? cropViews : {front:"输入图片"},null,
+      view => $(view === "front" ? "imageUrl" : "view-"+view).value);
+  } else if (mode === "file") {
+    views = submissionViews({front:"输入图片"},() => $("image").files[0]);
+  }
+  return {mode,generation,prompt,views};
+}
+
+function hyPreviewItems({prompt,views}) {
+  return [...viewPreviewItems(views),...(prompt ? [{label:"文字描述",text:prompt}] : [])];
+}
+
+function refreshHyPreview() {
+  hyPreview.update(hyPreviewItems(hySubmissionInputs()));
+}
+
+async function createPayload({mode,generation,prompt,views}) {
+  const model = $("model").value;
+  const latest = model === "hy-3d-3.6";
+  const body = {model, generate_type:generation};
+  if (mode === "text" && !prompt) throw new Error("请输入文字描述。");
+  if (Array.from(prompt).length > 1024) throw new Error("文字描述最多 1024 个字符。");
+  if (prompt) body.prompt = prompt;
+  if (mode === "file") body.image_base64 = await localImage(views[0]?.file);
+  if (mode === "url" || mode === "multi")
+    body.image_url = validUrl(views.find(item => item.view === "front")?.url || "", "主图");
+  if (mode === "multi") {
+    body.multi_view_images = views.filter(item => item.view !== "front").map(({view,label,url}) =>
+      ({view_type:view,view_image_url:validUrl(url,label)}));
+    if (!body.multi_view_images.length) throw new Error("请至少填写一个额外视角。");
+  }
+  const faces = $("faces");
+  if (generation === "LowPoly") body.polygon_type = $("polygon").value;
+  else if (faces.value) {
+    if (!faces.checkValidity()) throw new Error("目标面数必须为范围内的整数。");
+    body.face_count = Number(faces.value);
+  }
+  if ($("format").value) body.result_format = $("format").value;
+  if (generation !== "Geometry") body.enable_pbr = $("pbr").checked;
+  if (latest) {
+    body.face_strict_mode = $("strict").checked;
+    if (generation === "Normal") {
+      Object.assign(body,{seam_less:$("seamless").checked,tex_res:$("resolution").value,
+        tex_fmt:$("textureFormat").value,bake_lighting:$("lighting").checked});
+      if (["multi","localMulti"].includes(mode) && $("ao").value) {
+        if (!$("ao").checkValidity()) throw new Error("环境光遮蔽强度须在 0–1 之间。");
+        body.ao_strength = Number($("ao").value);
+      }
+    }
+  }
+  if (mode === "localMulti") Object.assign(body,await multiViewFiles(views));
+  return body;
+}
+
+function status(message, error=false) {
+  $("status").textContent = message;
+  $("status").classList.toggle("error", error);
+}
+
+function buttons() {
+  $("submit").disabled = busy || polling || location.protocol === "file:";
+  $("query").disabled = busy || location.protocol === "file:";
+  $("stop").disabled = !polling;
+}
+
+function stopPoll() {
+  polling = false;
+  clearTimeout(timer);
+  buttons();
+}
+
+function showResponse(data) {
+  // API errors occasionally echo request data. Never display the entered credential.
+  const key = $("key").value.trim();
+  const redact = text => key ? text.split(key).join("[已隐藏]") : text;
+  $("raw").textContent = redact(JSON.stringify(data, null, 2));
+  $("rawDetails").hidden = false;
+  $("requestId").textContent = data.request_id ? redact("请求 ID " + data.request_id) : "";
+}
+
+async function api(action,payload,display = true) {
+  const key = requestField("key","腾讯 TokenHub API Key");
+  const response = await fetch("/api/" + action, {
+    method:"POST", headers:{"Authorization":"Bearer " + key,"Content-Type":"application/json"},
+    body:JSON.stringify(payload)
+  });
+  const raw = await response.text();
+  let data;
+  try { data = JSON.parse(raw); } catch {
+    throw new Error(`腾讯接口返回了非 JSON 响应（HTTP ${response.status}）。`);
+  }
+  if (!data || typeof data !== "object") throw new Error("接口响应格式无效。");
+  if (display) showResponse(data);
+  if (!response.ok || data.error) {
+    const message = data.error?.message_zh || data.error?.message || data.error?.code || data.message || `HTTP ${response.status}`;
+    const code = data.code ? `[${data.code}] ` : "";
+    throw new Error(code + String(message).split(key).join("[已隐藏]"));
+  }
+  return data;
+}
+
+function safeAssetUrl(value) {
+  try { const u = new URL(value); return u.protocol === "https:" && !u.username && !u.password ? u.href : null; }
+  catch { return null; }
+}
+
+function filename(item, index, prefix = $("prefix").value, assets = currentAssets) {
+  const base = prefix.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g,"_").replace(/[. ]+$/,"") || "hunyuan-3d";
+  const extension = new URL(item.url).pathname.match(/\.([a-zA-Z0-9]{1,8})$/)?.[1]
+    || item.extension || ({obj:"zip",image:"png"}[item.type] ?? item.type.replace(/[^a-z0-9]/gi,"")) || "bin";
+  const duplicates = assets.filter(a => a.type === item.type).length > 1;
+  return `${base}-${item.type.replace(/[^a-zA-Z0-9_-]/g,"_")}${duplicates ? "-" + (index + 1) : ""}.${extension}`;
+}
+
+async function saveAsset(item,index,endpoint="/asset",prefix,assets) {
+  const name = filename(item,index,prefix,assets);
+  const route = endpoint + "?" + new URLSearchParams({url:item.url,name});
+  if (!window.showSaveFilePicker) {
+    const anchor = document.createElement("a");
+    anchor.href = route;
+    anchor.download = name;
+    anchor.click();
+    return;
+  }
+  let handle;
+  try {
+    handle = await window.showSaveFilePicker({suggestedName:name});
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    if (error.name === "SecurityError" || error.name === "NotAllowedError") {
+      const anchor = document.createElement("a");
+      anchor.href = route;
+      anchor.download = name;
+      anchor.click();
+      return;
+    }
+    throw error;
+  }
+  const response = await fetch(route);
+  if (!response.ok || !response.body)
+    throw new Error("资产下载失败，可使用原链接重试。");
+  await response.body.pipeTo(await handle.createWritable());
+}
+
+function hyAssets(data) {
+  const assets = [];
+  const links = new Set();
+  for (const entry of Array.isArray(data) ? data : []) {
+    for (const item of [{type:String(entry.type || "asset"),url:safeAssetUrl(entry.url)},
+                        {type:"preview",url:safeAssetUrl(entry.preview_image_url)}]) {
+      if (!item.url || links.has(item.url)) continue;
+      links.add(item.url);
+      assets.push(item);
+    }
+  }
+  return assets;
+}
+
+function rememberHyResult(model,id,data) {
+  if (data.status !== "completed") return;
+  const assets = hyAssets(data.data);
+  if (!assets.length) return;
+  taskHistory.record({provider:"hy",model,id,assets,
+    created:resultTime(data.created_at) ?? undefined,estimate:hySubmitted.get(model+":"+id)});
+}
+
+function renderAssets(data) {
+  currentAssets = hyAssets(data);
+  const preview = currentAssets.find(a => a.type === "preview");
+  $("preview").replaceChildren();
+  $("preview").hidden = !preview;
+  if (preview) {
+    const img = document.createElement("img");
+    img.alt = "腾讯返回的模型预览图";
+    img.src = preview.url;
+    $("preview").append(img);
+  }
+  $("assets").replaceChildren();
+  $("assets").hidden = !currentAssets.length;
+  $("assetNote").textContent = currentAssets.length ? `共 ${currentAssets.length} 个文件` :
+    "接口尚未返回可下载文件。";
+  for (const [index,item] of currentAssets.entries()) {
+    const row = document.createElement("div");
+    row.className = "asset";
+    const type = document.createElement("strong");
+    type.textContent = item.type === "preview" ? "预览图" : item.type.toUpperCase();
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.textContent = "下载";
+    save.onclick = async () => {
+      save.disabled = true;
+      try { await saveAsset(item,index); } catch (error) { status(error.message,true); }
+      finally { save.disabled = false; }
+    };
+    const link = document.createElement("a");
+    link.href = item.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "原链接";
+    actions.append(save,link);
+    row.append(type,actions);
+    $("assets").append(row);
+  }
+}
+
+async function queryTask() {
+  const model = $("queryModel").value;
+  const id = $("job").value.trim();
+  if (!id) throw new Error("请输入任务 ID。");
+  const data = await api("query",{model,id});
+  rememberHyResult(model,id,data);
+  const state = data.status;
+  status(statuses[state] || String(state || "未知状态"),state === "failed");
+  if (state === "failed") {
+    const reason = data.message || data.error_message || data.error_msg || data.failure_reason;
+    if (reason) status("生成失败 · " + reason,true);
+  }
+  if (state === "completed") renderAssets(data.data);
+  return state;
+}
+
+function schedulePoll() {
+  if (!polling) return;
+  timer = setTimeout(async () => {
+    if (busy) return schedulePoll();
+    busy = true;
+    buttons();
+    try {
+      const state = await queryTask();
+      if (!["queued","in_progress"].includes(state)) stopPoll();
+    } catch (error) {
+      stopPoll();
+      status(error.message,true);
+    } finally {
+      busy = false;
+      buttons();
+      schedulePoll();
+    }
+  },5000);
+}
+
+$("submit").onclick = async () => {
+  if (busy || polling) return;
+  busy = true;
+  buttons();
+  try {
+    requestField("key","腾讯 TokenHub API Key");
+    const billing = hyBillingInput();
+    const submission = hySubmissionInputs();
+    const body = await createPayload(submission);
+    const estimate = hyCreditsToCents(hyQuote(billing).reduce((sum,[,points]) => sum+points,0));
+    status("正在提交到腾讯 TokenHub…");
+    const data = await api("submit",body);
+    if (typeof data.id !== "string" || !data.id) throw new Error("腾讯未返回有效的任务 ID。");
+    hyPreview.commit(hyPreviewItems(submission),data.id);
+    hySubmitted.set(body.model+":"+data.id,estimate);
+    rememberHyResult(body.model,data.id,data);
+    renderAssets([]);
+    $("job").value = data.id;
+    $("queryModel").value = body.model;
+    if (data.status === "completed") renderAssets(data.data);
+    polling = !["failed","completed"].includes(data.status);
+    status(statuses[data.status] || "已提交，等待查询",data.status === "failed");
+    schedulePoll();
+  } catch (error) { status(error.message,true); }
+  finally { busy = false; buttons(); }
+};
+
+$("query").onclick = async () => {
+  if (busy) return;
+  stopPoll();
+  busy = true;
+  buttons();
+  try {
+    const state = await queryTask();
+    if (["queued","in_progress"].includes(state)) {
+      polling = true;
+      schedulePoll();
+    }
+  } catch (error) { status(error.message,true); }
+  finally { busy = false; buttons(); }
+};
+
+$("stop").onclick = () => { stopPoll(); status("已停止本地轮询，云端任务仍可按 ID 查询。"); };
+$("job").addEventListener("input",stopPoll);
+$("queryModel").addEventListener("change",stopPoll);
+$("check").disabled = location.protocol === "file:";
+$("check").onclick = async () => {
+  $("check").disabled = true;
+  $("connection").textContent = "正在检测…";
+  try {
+    const response = await fetch("/api/check");
+    const result = await response.json();
+    if (!response.ok) throw new Error(`[${result.code || response.status}] ${result.message || "连接检测失败"}`);
+    $("connection").textContent = result.reached ? "已连通腾讯。此检测未使用密钥。" :
+      `收到 HTTP ${result.upstream_status}，但未收到腾讯预期响应。请检查代理或网络。`;
+  } catch (error) {
+    $("connection").textContent = error.message;
+  } finally {
+    $("check").disabled = false;
+  }
+};
+$("launch").hidden = location.protocol !== "file:";
+buttons();
+const hyPreview = initSubmissionPreview($("hySubmitPreview"));
+for (const id of ["prompt","imageUrl",...Object.keys(viewNames).map(view => "view-"+view)]) {
+  $(id).addEventListener("input",refreshHyPreview);
+}
+for (const id of ["model","mode","generation"]) $(id).addEventListener("change",refreshHyPreview);
+$("image").addEventListener("change",refreshHyPreview);
+$("submitImageDialog").addEventListener("close",() => $("submitImageDialog").querySelector("img").removeAttribute("src"));
+const taskHistory = initTaskHistory(async entry => {
+  if (entry.provider === "tripo") return tripo.refreshHistory(entry);
+  const data = await api("query",{model:entry.model,id:entry.id},false);
+  if (data.status !== "completed" || !hyAssets(data.data).length) throw new Error("腾讯暂未返回可用产物链接。");
+  rememberHyResult(entry.model,entry.id,data);
+});
+const tripo = initTripo();
+$("sharedMulti").addEventListener("change",() => {
+  refreshHyPreview();
+  tripo.refreshPreview();
+});
+refreshHyPreview();
+try {
+  const storedProfile = localStorage.getItem(profileStorageKey);
+  if (storedProfile) {
+    restoreProfile(storedProfile);
+    profileStatus("已恢复本机配置。图片请重新选择。");
+  }
+} catch {
+  profileStatus("无法恢复本机配置，可以导入已备份的 JSON。", true);
+}
+</script>
+</body>
+</html>

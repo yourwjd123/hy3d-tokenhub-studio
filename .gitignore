@@ -1,0 +1,9 @@
+*
+!/.gitignore
+!/README.md
+!/index.html
+!/workbench.js
+!/tripo.js
+!/serve.py
+!/Start-Hy3D.bat
+!/requirements.txt
