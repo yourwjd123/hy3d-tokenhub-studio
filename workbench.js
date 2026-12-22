@@ -1,11 +1,18 @@
 "use strict";
 
+const HY_FLASH = "hy-3d-3.6-flash";
 const HY_RATE_CHANGE = Date.parse("2026-12-08T00:00:00+08:00");
 const hyCreditsToCents = credits => credits * 12;
 const yuan = cents => "¥"+(cents/100).toFixed(2);
 
 function hyQuote({model,mode,generation,resolution,faces,pbr,format}, now = Date.now()) {
   const multi = ["multi","localMulti"].includes(mode);
+  if (model === HY_FLASH) {
+    const label = mode === "text" ? "文字" : multi ? "多视图" : "单图";
+    const white = generation === "Geometry";
+    return [["Flash · "+label+(white ? "白模" : "贴图 "+resolution.toUpperCase()),
+      (white ? 10 : 25) + (mode === "text" ? 5 : 0)]];
+  }
   if (model === "hy-3d-3.6") {
     const next = now >= HY_RATE_CHANGE;
     const input = multi ? "多视图" : mode === "text" ? "文字" : "单图";
@@ -45,7 +52,7 @@ function tripoCostCents(data) {
 function checkedHistoryItem(entry) {
   if (!entry || !["hy","tripo"].includes(entry.provider) ||
       typeof entry.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(entry.id)) return null;
-  if (entry.provider === "hy" && !/^hy-3d-3\.[016]$/.test(entry.model)) return null;
+  if (entry.provider === "hy" && !/^hy-3d-3\.(?:[01]|6(?:-flash)?)$/.test(entry.model)) return null;
   const short = (value,max) => typeof value === "string" ? value.slice(0,max) : "";
   const timestamp = value => typeof value === "number" ? resultTime(value) : null;
   const cents = value => Number.isSafeInteger(value) && value >= 0 ? value : null;

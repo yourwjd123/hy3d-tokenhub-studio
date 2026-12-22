@@ -89,9 +89,10 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <div class="stack">
 <label class="field">TokenHub API Key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴腾讯 TokenHub API Key"></label>
 <div class="split">
-<label class="field">模型<select id="model"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
+<label class="field">模型<select id="model"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.6-flash">Hy3D 3.6 Flash（极速版）</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
 <label class="field">输入方式<select id="mode"></select></label>
 </div>
+<label class="field" id="flashStyleField" hidden>Flash 文字风格<select id="flashStyle"><option value="">默认</option><option value="qinghuaci">青花瓷</option><option value="china_style">国风</option><option value="sculpture">雕塑</option><option value="cartoon">卡通</option><option value="cyberpunk">赛博朋克</option></select></label>
 <label id="promptField" class="field">文字描述<textarea id="prompt" maxlength="1024" placeholder="描述主体、服装和配色"></textarea></label>
 <label id="fileField" class="field">本地图片<input id="image" type="file" accept="image/png,image/jpeg,image/webp"><small>JPG、PNG 或 WebP，每边 128–5000 像素。</small></label>
 <label id="urlField" class="field"><span id="urlLabel">图片链接</span><input id="imageUrl" type="url" placeholder="https://…"></label>
@@ -193,7 +194,7 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <h2 id="jobs">任务状态</h2>
 <div class="stack">
 <div class="split">
-<label class="field">查询模型<select id="queryModel"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
+<label class="field">查询模型<select id="queryModel"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.6-flash">Hy3D 3.6 Flash（极速版）</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
 <label class="field">任务 ID<input id="job" spellcheck="false" placeholder="提交后自动填入"></label>
 </div>
 <div class="actions"><button id="query" type="button">查询任务</button><button id="stop" type="button" disabled>停止轮询</button></div>
@@ -289,7 +290,7 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 </dialog>
 </main>
 <script src="tripo.js"></script>
-<script src="workbench.js"></script>
+<script src="workbench.js?v=1.1.0"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -477,7 +478,7 @@ function populate(select, values, labels) {
 }
 
 function availableGenerations(model) {
-  if (model === "hy-3d-3.6") return ["Normal", "Geometry"];
+  if (model === HY_FLASH || model === "hy-3d-3.6") return ["Normal", "Geometry"];
   if (model === "hy-3d-3.0") return ["Normal", "Geometry", "LowPoly", "Sketch"];
   return ["Normal", "Geometry", "Sketch"];
 }
@@ -490,7 +491,8 @@ function availableModes(model, generation) {
 
 function updateForm() {
   const model = $("model").value;
-  const latest = model === "hy-3d-3.6";
+  const flash = model === HY_FLASH;
+  const latest = flash || model === "hy-3d-3.6";
   populate($("generation"), availableGenerations(model), generations);
   const generation = $("generation").value;
   populate($("mode"), availableModes(model, generation), modes);
@@ -501,7 +503,11 @@ function updateForm() {
   $("urlLabel").textContent = mode === "multi" ? "正面图片链接" : "图片链接";
   $("multiField").hidden = mode !== "multi";
   $("localMultiField").hidden = mode !== "localMulti";
-  $("modelNote").textContent = latest ? "3.6 支持文字、单图或多视图输入。" :
+  $("flashStyleField").hidden = !flash || mode !== "text";
+  const eight = $("resolution").querySelector('[value="8k"]');
+  eight.disabled = eight.hidden = flash;
+  if (flash && $("resolution").value === "8k") $("resolution").value = "4k";
+  $("modelNote").textContent = flash ? "Flash 支持文字、单图和多视图，贴图支持 2K、4K。每次 10–30 积分。" : latest ? "3.6 支持文字、单图或多视图输入。" :
     generation === "Sketch" ? "上传线稿，可附加文字描述。" : "支持文字、单图或多视图输入。";
   $("facesField").hidden = generation === "LowPoly";
   $("polyField").hidden = generation !== "LowPoly";
@@ -563,7 +569,7 @@ const profileStorageKey = "hy3d-tokenhub-studio.profile";
 const profileFields = [
   "key", "cosId", "cosKey", "cosToken", "cosBucket", "cosRegion",
   "model", "generation", "mode", "prompt", "format", "faces", "polygon", "pbr", "strict",
-  "resolution", "textureFormat", "seamless", "lighting", "ao",
+  "flashStyle", "resolution", "textureFormat", "seamless", "lighting", "ao",
   "cropView", "queryModel", "prefix"
 ].map($);
 const profileLimit = 1024 * 1024;
@@ -591,6 +597,7 @@ function restoreProfile(json) {
       !settings || typeof settings !== "object" || Array.isArray(settings)) {
     throw new Error("配置格式或版本不受支持。");
   }
+  if (!Object.hasOwn(settings,"flashStyle")) settings.flashStyle = "";
   const tripoSettings = profile.version >= 2 ? tripo.validateProfile(profile.tripo) : null;
   const history = profile.version === 3 && profile.history !== undefined ? taskHistory.validate(profile.history) : [];
   // Validate the complete snapshot before changing the form. Only known settings are read.
@@ -616,6 +623,7 @@ function restoreProfile(json) {
     // Available generation and input options depend on the selections restored before them.
     if (["model", "generation", "mode"].includes(field.id)) updateForm();
   }
+  updateForm();
   if (tripoSettings) tripo.restore(tripoSettings);
   taskHistory.merge(history);
   updateHyQuote();
@@ -785,11 +793,15 @@ function refreshHyPreview() {
 
 async function createPayload({mode,generation,prompt,views}) {
   const model = $("model").value;
-  const latest = model === "hy-3d-3.6";
+  const flash = model === HY_FLASH;
+  const latest = flash || model === "hy-3d-3.6";
   const body = {model, generate_type:generation};
   if (mode === "text" && !prompt) throw new Error("请输入文字描述。");
   if (Array.from(prompt).length > 1024) throw new Error("文字描述最多 1024 个字符。");
   if (prompt) body.prompt = prompt;
+  if (flash && mode === "text" && $("flashStyle").value) body.style = $("flashStyle").value;
+  if (flash && generation === "Normal" && !["2k","4k"].includes($("resolution").value))
+    throw new Error("Flash 贴图仅支持 2K 或 4K。");
   if (mode === "file") body.image_base64 = await localImage(views[0]?.file);
   if (mode === "url" || mode === "multi")
     body.image_url = validUrl(views.find(item => item.view === "front")?.url || "", "主图");
@@ -818,6 +830,10 @@ async function createPayload({mode,generation,prompt,views}) {
     }
   }
   if (mode === "localMulti") Object.assign(body,await multiViewFiles(views));
+  if (flash && body.multi_view_images) {
+    body.multi_view_images.unshift({view_type:"front",view_image_url:body.image_url});
+    delete body.image_url;
+  }
   return body;
 }
 
