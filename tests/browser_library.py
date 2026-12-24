@@ -1,0 +1,160 @@
+"""Run offline with Playwright Chromium. Set HY3D_VIEWER_DIR to test cached Three.js modules too."""
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+import sys
+import unittest
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from bundle import workbench_source
+
+ORIGIN = "http://127.0.0.1:8765"
+CACHE = os.getenv("HY3D_VIEWER_DIR")
+
+
+def triangle(uri=None):
+    data = struct.pack("<9f", -1, 0, 0, 1, 0, 0, 0, 1, 0)
+    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+           "nodes": [{"mesh": 0}], "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+           "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                          "min": [-1, 0, 0], "max": [1, 1, 0]}],
+           "bufferViews": [{"buffer": 0, "byteLength": len(data)}], "buffers": [{"byteLength": len(data)}]}
+    if uri:
+        doc["buffers"][0]["uri"] = uri
+    text = json.dumps(doc).encode()
+    text += b" " * (-len(text) % 4)
+    return (struct.pack("<4sIII4s", b"glTF", 2, 28 + len(text) + len(data), len(text), b"JSON")
+            + text + struct.pack("<I4s", len(data), b"BIN\0") + data)
+
+
+class LibraryUI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        driver = sync_playwright().start()
+        cls.addClassCleanup(driver.stop)
+        cls.browser = driver.chromium.launch(executable_path=shutil.which("chromium"),
+                                              args=["--enable-unsafe-swiftshader"])
+        cls.addClassCleanup(cls.browser.close)
+
+    def setUp(self):
+        self.errors, self.saves, self.files = [], [], []
+        self.state = {"folder": "D:/Models", "auto": True, "available": True, "items": [
+            {"id": idx, "size": 12345, "name": name, "platform": "local", "task": "", "modified": 1710093000}
+            for idx, name in [("1", "飞船.fbx"), ("2", "车.obj")]]}
+        self.page = self.browser.new_page()
+        self.addCleanup(self.page.close)
+        self.page.set_default_timeout(5000)
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.route("**/*", self.mock)
+        self.page.goto(ORIGIN)
+
+    def tearDown(self):
+        self.assertEqual(self.errors, [])
+
+    def mock(self, route):
+        request = route.request
+        path = urlsplit(request.url).path
+        if request.url.startswith(ORIGIN + "/"):
+            if path in ("/", "/tripo.js"):
+                return route.fulfill(path=ROOT / (path[1:] or "index.html"))
+            if path == "/workbench.js":
+                return route.fulfill(body=workbench_source(), content_type="text/javascript")
+            if path == "/local/status":
+                return route.fulfill(json={"supported": True, "version": "1.3.0", "pending": None})
+            if path.startswith("/viewer/") and CACHE:
+                return route.fulfill(path=Path(CACHE) / Path(path).name, content_type="text/javascript")
+            if path.startswith("/library/file/"):
+                self.files.append(path)
+                body = triangle("https://example.invalid/model.bin" if path.endswith("/bad") else None)
+                return route.fulfill(body=body, content_type="model/gltf-binary")
+            if path.startswith("/library/") and request.method == "POST":
+                data = request.post_data_json
+                self.assertNotIn("authorization", request.headers)
+                if path == "/library/settings":
+                    self.state.update(auto=data["auto"])
+                elif path == "/library/browse":
+                    self.state.update(folder="D:/新模型")
+                elif path == "/library/rename":
+                    if data["name"] == "车.obj":
+                        return route.fulfill(status=400, json={"message": "同名文件"})
+                    item = next(item for item in self.state["items"] if item["id"] == data["id"])
+                    item.update(name=data["name"], id="new")
+                elif path == "/library/save":
+                    self.saves.append(data)
+                    return route.fulfill(json={"item": {"name": data["name"]}, "duplicate": False})
+                elif path != "/library/status":
+                    self.errors.append(path)
+                return route.fulfill(json=self.state)
+        self.errors.append(request.url)
+        route.abort()
+
+    def test_folder_navigation_search_and_rename(self):
+        p = self.page
+        p.click("#showLibrary")
+        expect(p.locator("#libPath")).to_have_text("D:/Models")
+        expect(p.locator("#libAuto")).to_be_checked()
+        p.click("#libAuto")
+        p.click("#libBrowse")
+        expect(p.locator("#libPath")).to_have_text("D:/新模型")
+        self.assertFalse(self.state["auto"])
+        p.click("#libNext")
+        expect(p.locator("#libFileTitle")).to_have_text("车.obj")
+        p.click("#libPrev")
+        p.fill("#libSearch", "飞船")
+        expect(p.locator("#libList button")).to_have_count(1)
+        p.fill("#libName", "月球飞船")
+        p.press("#libName", "Enter")
+        expect(p.locator("#libFileTitle")).to_have_text("月球飞船.fbx")
+        self.assertEqual(self.files, [])
+
+    def test_archive_only_glb_and_manual_fbx(self):
+        p = self.page
+        p.evaluate("""async () => {
+          const assets = [
+            {type:'model',url:'https://example.invalid/input.GLB?token=1'},
+            {type:'model',url:'https://example.invalid/input.fbx',extension:'glb'},
+            {type:'preview',url:'https://example.invalid/view.jpg'}
+          ];
+          const entry = {provider:'tripo',id:'task-id',assets};
+          await archiveResult(entry);
+          const row = document.createElement('div');
+          row.id = 'testRow';
+          document.body.prepend(row);
+          assets.forEach(asset => addLibraryActions(row,entry,asset));
+        }""")
+        self.assertEqual(len(self.saves), 1)
+        self.assertTrue(self.saves[0]["auto"])
+        self.assertTrue(self.saves[0]["name"].endswith(".glb"))
+        expect(p.locator("#testRow button")).to_have_count(2)
+        p.locator("#testRow button", has_text="FBX").click()
+        expect(p.locator("#testRow button", has_text="查看模型库")).to_be_visible()
+        self.assertFalse(self.saves[1]["auto"])
+        self.assertTrue(self.saves[1]["name"].endswith(".fbx"))
+
+    @unittest.skipUnless(CACHE, "Set HY3D_VIEWER_DIR to the verified three-r160 cache")
+    def test_glb_controls_rename_without_reload_and_external_resource_guard(self):
+        p = self.page
+        self.state["items"][0].update(name="triangle.glb")
+        self.state["items"][1].update(name="external.glb", id="bad")
+        p.click("#showLibrary")
+        expect(p.locator("#libFaces")).to_contain_text("1 个三角面", timeout=12000)
+        p.select_option("#libDisplay", "wire")
+        p.click("#libReset")
+        p.select_option("#libDisplay", "white")
+        p.fill("#libName", "三角形")
+        p.press("#libName", "Enter")
+        expect(p.locator("#libFileTitle")).to_have_text("三角形.glb")
+        expect(p.locator("#libScene canvas")).to_be_visible()
+        p.click("#libNext")
+        expect(p.locator("#libSceneNote")).to_contain_text("已阻止加载外部资源")
+        self.assertEqual(self.files, ["/library/file/1", "/library/file/bad"])
+
+
+if __name__ == "__main__":
+    unittest.main()

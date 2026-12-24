@@ -1,35 +1,24 @@
 "use strict";
 
 const HY_FLASH = "hy-3d-3.6-flash";
-const HY_RATE_CHANGE = Date.parse("2026-12-08T00:00:00+08:00");
-const hyCreditsToCents = credits => credits * 12;
+const hyCreditsToCents = credits => credits * pricing.hy.centPerCredit;
 const yuan = cents => "¥"+(cents/100).toFixed(2);
 
-function hyQuote({model,mode,generation,resolution,faces,pbr,format}, now = Date.now()) {
+function hyQuote({model,mode,generation,resolution,faces,pbr,format}) {
+  const rates = pricing.hy[model];
   const multi = ["multi","localMulti"].includes(mode);
-  if (model === HY_FLASH) {
-    const label = mode === "text" ? "文字" : multi ? "多视图" : "单图";
+  if (model === HY_FLASH || model === "hy-3d-3.6") {
+    const source = mode === "text" ? "text" : multi ? "multi" : "image";
+    const label = (model === HY_FLASH ? "Flash · " : "") + {text:"文字",multi:"多视图",image:"单图"}[source];
     const white = generation === "Geometry";
-    return [["Flash · "+label+(white ? "白模" : "贴图 "+resolution.toUpperCase()),
-      (white ? 10 : 25) + (mode === "text" ? 5 : 0)]];
+    return [[label+(white ? "白模" : "贴图 "+resolution.toUpperCase()),
+      rates[white ? "Geometry" : resolution][source]]];
   }
-  if (model === "hy-3d-3.6") {
-    const next = now >= HY_RATE_CHANGE;
-    const input = multi ? "多视图" : mode === "text" ? "文字" : "单图";
-    const textured = generation !== "Geometry";
-    const points = next
-      ? textured ? (resolution === "8k" ? 60 : 45) + (mode === "text" ? 5 : 0)
-                 : mode === "text" ? 30 : 25
-      : (textured ? 55 : 25) + (multi || mode === "text" ? 20 : 0);
-    const label = input + (textured ? "带贴图 · "+resolution.toUpperCase() : "白模");
-    return [[label,points]];
-  }
-  const steps = [[{Normal:"普通贴图",LowPoly:"低模",Geometry:"白模",Sketch:"草图"}[generation],
-    {Normal:20,LowPoly:25,Geometry:15,Sketch:25}[generation]]];
-  if (multi) steps.push(["多视图",10]);
-  if (generation !== "Geometry" && pbr) steps.push(["PBR 材质",10]);
-  if (generation !== "LowPoly" && faces !== "") steps.push(["指定面数",10]);
-  if (format) steps.push(["指定输出格式",5]);
+  const steps = [[{Normal:"普通贴图",LowPoly:"低模",Geometry:"白模",Sketch:"草图"}[generation],rates[generation]]];
+  if (multi) steps.push(["多视图",rates.multi]);
+  if (generation !== "Geometry" && pbr) steps.push(["PBR 材质",rates.pbr]);
+  if (generation !== "LowPoly" && faces !== "") steps.push(["指定面数",rates.faces]);
+  if (format) steps.push(["指定输出格式",rates.format]);
   return steps;
 }
 
@@ -43,10 +32,8 @@ function resultTime(value) {
 }
 
 function tripoCostCents(data) {
-  if (typeof data.cost_amount === "string" && /^\d{1,9}(\.\d{1,2})?$/.test(data.cost_amount))
-    return Math.round(Number(data.cost_amount)*100);
-  return Number.isFinite(data.credits_consumed) && data.credits_consumed >= 0
-    ? Math.round(data.credits_consumed*7) : null;
+  // Credits alone cannot tell us the user's negotiated RMB price.
+  return parsePaidAmount(data.cost_amount);
 }
 
 function checkedHistoryItem(entry) {
@@ -144,6 +131,7 @@ function initTaskHistory(refreshTask) {
             finally { save.disabled = false; }
           };
           rowActions.append(link,save);
+          addLibraryActions(rowActions,entry,asset);
         }
       }
       row.append(info,rowActions);
@@ -187,6 +175,8 @@ function initTaskHistory(refreshTask) {
     const cleaned = checkedHistoryItem({...candidate,updated:Date.now()});
     if (!cleaned) return;
     rows.set(id,cleaned);
+    recordCost(cleaned);
+    archiveResult(cleaned);
     trim();
     try { save(); }
     catch { $("historyMessage").textContent = "无法写入浏览器存储，可导出 JSON 备份本次历史。"; }
@@ -423,7 +413,7 @@ function initLocalControls(isBusy) {
   dialog.oncancel = event => event.preventDefault();
   exit.onclick = () => {
     if (isBusy()) {
-      message("有任务正在提交或查询。请等待请求完成或记下任务 ID 并停止轮询后再退出。",true);
+      message("正在提交、查询或保存。请等待保存完成并停止轮询后再退出，已记录的任务将在下次启动时恢复。",true);
       return;
     }
     const prompt = "确定停止本机工作台吗？所有页面的本地服务都会停止，云端任务会继续。请先保存配置、记下任务 ID 并等待上传和下载完成。未保存的输入和选图不会恢复。";

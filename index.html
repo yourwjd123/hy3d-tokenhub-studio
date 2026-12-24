@@ -51,15 +51,18 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 @media(max-width:390px){.split{grid-template-columns:1fr}}
 
 </style>
+<script type="importmap">{"imports":{"three":"/viewer/three.module.js"}}</script>
 </head>
 <body>
 <main>
-<header><h1>在线 3D 工作台</h1><p>腾讯 TokenHub 与 Tripo · 提交任务、查看结果、保存模型</p></header>
+<header><h1>在线 3D 工作台</h1><p>腾讯 TokenHub 与 Tripo · 生成、预览与管理模型</p></header>
 <div id="launch" class="card message error" hidden>Windows x64 请双击解压目录中的 Hy3D.exe 打开工作台。</div>
 <div class="actions toolbar">
 <nav class="actions" aria-label="3D 服务">
 <button id="showHy" type="button" class="primary" aria-pressed="true">混元</button>
 <button id="showTripo" type="button" aria-pressed="false">Tripo</button>
+<button id="showLibrary" type="button" aria-pressed="false">模型库</button>
+<button id="showPricing" type="button" aria-pressed="false">费用与价目</button>
 </nav>
 <div id="localControls" class="actions" hidden>
 <small id="appVersion"></small>
@@ -74,6 +77,9 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <a id="releaseNotes" target="_blank" rel="noopener noreferrer">查看 GitHub 发布说明</a>
 </div>
 </div>
+<div id="libraryPanel" hidden></div>
+<div id="pricingPanel" hidden></div>
+<div id="generationPanel">
 <section class="card" aria-labelledby="profileTitle">
 <h2 id="profileTitle">用户配置</h2>
 <div class="stack">
@@ -85,9 +91,26 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <button id="forgetProfile" type="button">清除本机配置和历史</button>
 </div>
 <input id="profileFile" type="file" accept=".json,application/json" hidden>
-<small>配置中的密钥和有签名的下载链接为明文，请妥善保管。</small>
+<small>Windows 按当前用户加密本机配置。导出的 JSON 和独立的历史产物链接仍是明文，请妥善保管。</small>
 <div id="profileStatus" class="message" role="status" hidden></div>
 </div>
+</section>
+<details class="card" id="presets">
+<summary>参数预设</summary>
+<div class="stack">
+<p class="sub">保存当前平台的生成参数和文字描述，不保存密钥、文件或输入链接。应用预设不会提交任务。</p>
+<div class="split">
+<label class="field">新预设名称<input id="presetName" maxlength="50" placeholder="例如：低面数白模"></label>
+<label class="field">已保存的预设<select id="presetList"></select></label>
+</div>
+<div class="actions"><button id="addPreset">保存当前参数</button><button class="primary" id="usePreset">应用预设</button><button id="deletePreset">删除预设</button></div>
+<small id="presetMessage" role="status"></small>
+</div>
+</details>
+<section class="card" id="pendingPanel" hidden>
+<h2>未完成任务</h2>
+<p class="sub">重新打开工作台时自动查询已提交的任务，不会重新提交或扣费。暂停仅在本次页面有效。</p>
+<div id="pendingList" style="overflow-wrap:anywhere"></div>
 </section>
 <details class="card" id="historyPanel">
 <summary>历史产物</summary>
@@ -270,7 +293,7 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <div class="message estimate" aria-live="polite">
 <strong id="trQuote"></strong>
 <ul class="quote-items" id="trQuoteItems"></ul><label class="field">预算次数（仅估算）<input type="number" min="1" max="10000" value="1" id="trCount"></label><strong id="trTotal"></strong>
-<small>人民币公开价估算 · 核对于 2026-12-22 · <a href="https://developers.tripo3d.com/zh/pricing" target="_blank" rel="noopener">官方价目表</a></small>
+<small>按本地价目估算 · <a href="https://developers.tripo3d.com/zh/pricing" target="_blank" rel="noopener">官方价目表</a></small>
 </div>
 <div class="actions"><button id="trSubmit" class="primary" type="button">提交任务</button></div>
 </div>
@@ -299,6 +322,7 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 </div>
 </section>
 </aside>
+</div>
 </div>
 <footer aria-label="服务官网"><a href="https://console.cloud.tencent.com/tokenhub" target="_blank" rel="noopener">腾讯混元 TokenHub</a><a href="https://developers.tripo3d.com/zh" target="_blank" rel="noopener">Tripo 开发者平台</a></footer>
 <dialog id="submitImageDialog" class="preview-dialog" aria-labelledby="submitImageTitle">
@@ -528,7 +552,7 @@ function updateForm() {
   const eight = $("resolution").querySelector('[value="8k"]');
   eight.disabled = eight.hidden = flash;
   if (flash && $("resolution").value === "8k") $("resolution").value = "4k";
-  $("modelNote").textContent = flash ? "Flash 支持文字、单图和多视图，贴图支持 2K、4K。每次 10–30 积分。" : latest ? "3.6 支持文字、单图或多视图输入。" :
+  $("modelNote").textContent = flash ? "Flash 支持文字、单图和多视图，贴图支持 2K、4K。" : latest ? "3.6 支持文字、单图或多视图输入。" :
     generation === "Sketch" ? "上传线稿，可附加文字描述。" : "支持文字、单图或多视图输入。";
   $("facesField").hidden = generation === "LowPoly";
   $("polyField").hidden = generation !== "LowPoly";
@@ -571,9 +595,8 @@ function updateHyQuote() {
     item.textContent = `${label} · ${count} 积分`;
     return item;
   }));
-  const rule = input.model === "hy-3d-3.6" ? (Date.now() >= HY_RATE_CHANGE ? " · 12 月 8 日起价目" : " · 12 月 8 日前价目") : "";
   const cos = input.mode === "localMulti" ? " · 未含 COS 存储及流量费用" : "";
-  $("hyQuoteNote").textContent = "公开价估算，未计账号折扣或免费额度"+rule+cos;
+  $("hyQuoteNote").textContent = "按本地价目估算，未计账号折扣或免费额度"+cos;
 }
 $("model").addEventListener("change", updateForm);
 $("generation").addEventListener("change", updateForm);
@@ -581,11 +604,6 @@ $("mode").addEventListener("change", updateForm);
 updateForm();
 for (const id of ["resolution","format","faces","pbr"]) $(id).addEventListener("input",updateHyQuote);
 window.addEventListener("focus",updateHyQuote);
-const untilHyRateChange = HY_RATE_CHANGE - Date.now();
-if (untilHyRateChange > 0 && untilHyRateChange <= 2_147_483_647) {
-  setTimeout(updateHyQuote,untilHyRateChange);
-}
-
 const profileStorageKey = "hy3d-tokenhub-studio.profile";
 // Keep the original snapshot until an explicit save. An unreadable or newer
 // snapshot in another tab must not be silently replaced by blank defaults.
@@ -654,21 +672,27 @@ function restoreProfile(json) {
   refreshHyPreview();
 }
 
-$("saveProfile").onclick = () => {
+$("saveProfile").onclick = async () => {
+  $("saveProfile").disabled = true;
   try {
-    const encoded = encodeProfile(false);
+    const raw = encodeProfile(false);
     const current = localStorage.getItem(profileStorageKey);
     if (current !== loadedProfile && !confirm("原配置未能恢复，或已在其他页面修改。继续保存会覆盖本机配置和密钥，确定继续吗？")) return;
-    taskHistory.save();
+    const encoded = await protectedProfile(raw);
+    if (current !== localStorage.getItem(profileStorageKey))
+      throw new Error("加密期间其他页面已改动配置，请重新核对。");
     localStorage.setItem(profileStorageKey,encoded);
     loadedProfile = encoded;
-    profileStatus("已保存。下次用同一浏览器打开同一本地地址时会自动恢复。");
-  } catch {
-    profileStatus("无法保存到浏览器。可以使用「导出 JSON」备份。", true);
-  }
+    try { taskHistory.save(); }
+    catch { return profileStatus("配置已加密保存，但浏览器无法写入任务历史。",true); }
+    profileStatus("已用当前 Windows 用户加密保存。下次用同一浏览器打开时会自动恢复。");
+  } catch (error) {
+    profileStatus("保存失败，未覆盖本机配置。"+error.message, true);
+  } finally { $("saveProfile").disabled = false; }
 };
 
 $("exportProfile").onclick = () => {
+  if (!confirm("导出的 JSON 包含明文密钥和签名链接，请勿上传或分享。确认导出？")) return;
   try {
     const url = URL.createObjectURL(new Blob([encodeProfile()], {type:"application/json"}));
     const link = document.createElement("a");
@@ -699,11 +723,14 @@ $("profileFile").onchange = async () => {
 };
 
 $("forgetProfile").onclick = () => {
-  if (!confirm("确定清除本机保存的密钥、配置和历史记录吗？此操作无法撤销。")) return;
+  if (!confirm("确定清除本浏览器保存的密钥、配置、预设、恢复记录、费用和历史记录吗？模型文件将保留。此操作无法撤销。")) return;
   try {
     localStorage.removeItem(profileStorageKey);
     loadedProfile = null;
     taskHistory.forget();
+    pendingTasks.forget();
+    forgetPresets();
+    forgetCosts();
     profileStatus("已清除本机配置和历史。当前页面仍可继续使用。");
   } catch {
     profileStatus("无法访问浏览器存储。", true);
@@ -978,7 +1005,7 @@ function rememberHyResult(model,id,data) {
     created:resultTime(data.created_at) ?? undefined,estimate:hySubmitted.get(model+":"+id)});
 }
 
-function renderAssets(data) {
+function renderAssets(data,id) {
   currentAssets = hyAssets(data);
   const preview = currentAssets.find(a => a.type === "preview");
   $("preview").replaceChildren();
@@ -1014,6 +1041,7 @@ function renderAssets(data) {
     link.rel = "noopener noreferrer";
     link.textContent = "原链接";
     actions.append(save,link);
+    addLibraryActions(actions,{provider:"hy",id,assets:currentAssets},item);
     row.append(type,actions);
     $("assets").append(row);
   }
@@ -1026,12 +1054,13 @@ async function queryTask() {
   const data = await api("query",{model,id});
   rememberHyResult(model,id,data);
   const state = data.status;
+  if (["failed","completed"].includes(state)) pendingTasks.finish("hy",id);
   status(statuses[state] || String(state || "未知状态"),state === "failed");
   if (state === "failed") {
     const reason = data.message || data.error_message || data.error_msg || data.failure_reason;
     if (reason) status("生成失败 · " + reason,true);
   }
-  if (state === "completed") renderAssets(data.data);
+  if (state === "completed") renderAssets(data.data,id);
   return state;
 }
 
@@ -1068,13 +1097,15 @@ $("submit").onclick = async () => {
     status("正在提交到腾讯 TokenHub…");
     const data = await api("submit",body);
     if (typeof data.id !== "string" || !data.id) throw new Error("腾讯未返回有效的任务 ID。");
+    if (!["failed","completed"].includes(data.status)) pendingTasks.track("hy",data.id,{model:body.model,estimate});
+    recordCost({provider:"hy",id:data.id,model:body.model,estimate});
     hyPreview.commit(hyPreviewItems(submission),data.id);
     hySubmitted.set(body.model+":"+data.id,estimate);
     rememberHyResult(body.model,data.id,data);
     renderAssets([]);
     $("job").value = data.id;
     $("queryModel").value = body.model;
-    if (data.status === "completed") renderAssets(data.data);
+    if (data.status === "completed") renderAssets(data.data,data.id);
     polling = !["failed","completed"].includes(data.status);
     status(statuses[data.status] || "已提交，等待查询",data.status === "failed");
     schedulePoll();
@@ -1137,17 +1168,24 @@ $("sharedMulti").addEventListener("change",() => {
   tripo.refreshPreview();
 });
 refreshHyPreview();
-try {
-  const storedProfile = localStorage.getItem(profileStorageKey);
-  if (storedProfile) {
-    restoreProfile(storedProfile);
-    profileStatus("已恢复本机配置。图片请重新选择。");
+initPanels();
+initLibrary();
+const pendingTasks = initPendingTasks();
+const forgetPresets = initPresets();
+async function startStudio() {
+  $("generationPanel").inert = true;
+  try {
+    await loadProfile();
+  } catch {
+    profileStatus("无法恢复配置，原存档已保留。请检查 Windows 用户或导入之前的备份。", true);
+  } finally {
+    $("generationPanel").inert = false;
   }
-  loadedProfile = storedProfile;
-} catch {
-  profileStatus("无法恢复本机配置，可以导入已备份的 JSON。", true);
+  initPricing();
+  pendingTasks.load();
+  initLocalControls(() => busy || polling || tripo.isBusy() || isLibrarySaving() || $("saveProfile").disabled);
 }
-initLocalControls(() => busy || polling || tripo.isBusy());
+startStudio();
 </script>
 </body>
 </html>

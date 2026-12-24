@@ -1,5 +1,6 @@
 """Exercise a packaged Windows launcher with a local staged update and real COS import."""
 import hashlib
+import io
 import json
 import subprocess
 import sys
@@ -15,8 +16,8 @@ import apply_update as updates
 ORIGIN = "http://127.0.0.1:8765"
 
 
-def post(action):
-    request = Request(ORIGIN + "/local/" + action, b"{}", {"Content-Type": "application/json", "Origin": ORIGIN})
+def post(action, body=None, prefix="/local/"):
+    request = Request(ORIGIN + prefix + action, json.dumps(body or {}).encode(), {"Content-Type": "application/json", "Origin": ORIGIN})
     with urlopen(request, timeout=3) as response:
         return json.load(response)
 
@@ -33,13 +34,28 @@ def smoke(root):
     launch()
     try:
         assert post("status") == dict(version=updates.version(), supported=True, pending=None)
+        text = json.dumps({"app": "hy3d-tokenhub-studio", "settings": {"key": "sample-密钥"}}, ensure_ascii=False)
+        protected = post("protect", {"value": text})["value"]
+        assert "sample" not in protected and post("unprotect", {"value": protected})["value"] == text
+        with urlopen(ORIGIN) as page:
+            assert b'data-dpapi="1"' in page.read()
+        with urlopen(ORIGIN + "/workbench.js") as script:
+            assert b"function initLibrary(" in script.read()
+        assert "items" in post("status", prefix="/library/")
         launch()  # Second launch must reuse the service.
         subprocess.run([str(root / ".venv/Scripts/python.exe"), "-I", "-c", "import qcloud_cos"], check=True)
     finally:
         post("exit")
     time.sleep(2)
 
-    (root / "VERSION").write_text("1.1.0", encoding="ascii")
+    # Exercise the exact launcher and updater already installed by v1.2 users.
+    old_url = f"https://github.com/{updates.REPO}/releases/download/v1.2.0/{updates.PACKAGE}"
+    with urlopen(old_url, timeout=30) as response:
+        old = response.read(100000)
+    if hashlib.sha256(old).hexdigest() != "e4689442f4fede3aadf2f901ed6a0fe3e59959aa9749e85b7b55ee1aa44df0a1":
+        raise RuntimeError("Unexpected v1.2.0 package")
+    with zipfile.ZipFile(io.BytesIO(old)) as previous:
+        previous.extractall(root)
     folder = root / ".update"
     folder.mkdir(exist_ok=True)
     content = package.read_bytes()
@@ -57,7 +73,8 @@ def smoke(root):
         raise RuntimeError("Update helper failed to restart the app")
     try:
         assert status == dict(version=updates.version(), supported=True, pending=None)
-        assert (folder / "previous/VERSION").read_text() == "1.1.0"
+        assert (folder / "previous/VERSION").read_text().strip() == "1.2.0"
+        assert post("unprotect", {"value": protected})["value"] == text
         assert not (folder / "transaction.json").exists()
     finally:
         post("exit")

@@ -3,13 +3,12 @@
 const TRIPO_DOCS = "https://developers.tripo3d.com/zh/docs/";
 const TRIPO_VIEWS = {front:"正面", left:"左侧", back:"背面", right:"右侧"};
 const TRIPO_TEXTURES = {none:"无贴图", standard:"标准贴图", fast:"快速贴图", detailed:"高清贴图", extreme:"8K 超清贴图"};
-const TRIPO_TEXTURE_COST = {none:0, standard:10, fast:10, detailed:20, extreme:30};
 const TRIPO_MODELS = {
-  "v3.5-20261108": {name:"H3.5", base:[30,30], geometry:15, parts:30, max:[2000000,5000000]},
-  "v3.1-20260211": {name:"H3.1", base:[10,20], geometry:20, parts:20, quad:5, low:10, max:[1500000,2000000]},
-  "v3.0-20250812": {name:"H3.0", base:[10,20], geometry:20, parts:20, quad:5, low:10, max:[1000000,2000000]},
-  "P2-20260801": {name:"P2", base:[100,100], quad:0, max:[50000,50000]},
-  "P1-20260311": {name:"P1", base:[30,40], max:[20000,20000]}
+  "v3.5-20261108": {name:"H3.5", geometry:true, parts:true, max:[2000000,5000000]},
+  "v3.1-20260211": {name:"H3.1", geometry:true, parts:true, quad:true, low:true, max:[1500000,2000000]},
+  "v3.0-20250812": {name:"H3.0", geometry:true, parts:true, quad:true, low:true, max:[1000000,2000000]},
+  "P2-20260801": {name:"P2", quad:true, max:[50000,50000]},
+  "P1-20260311": {name:"P1", max:[20000,20000]}
 };
 const TRIPO_IMAGE_MODELS = {
   seedream_v5:"Seedream V5", seedream_v4:"Seedream V4",
@@ -115,7 +114,8 @@ const TRIPO_ACTIONS = {
     trField("animations","动作标识符","textarea","preset:idle","可用逗号或换行分隔。例如 v3.0 双足使用 preset:idle、preset:walk、preset:run；四足使用 preset:quadruped:walk。"),TRIPO_OUTPUT_FORMAT]]
 };
 
-const trMoney = credits => "¥" + (credits * 7 / 100).toFixed(2);
+const trCreditsToCents = credits => Math.round(credits * pricing.tripo.centPerCredit);
+const trMoney = credits => yuan(trCreditsToCents(credits));
 const trSplit = text => text.trim().split(/[\s,，]+/).filter(Boolean);
 const trMeshGen = action => action.endsWith("-to-model");
 const trImageGen = action => action === "generation/text-to-image" || action === "generation/image-to-image";
@@ -132,14 +132,8 @@ function trImageQuality(model) {
   return model === "chat_image_2" ? ["low","medium","high"] : ["low"];
 }
 function trImageCredits({model,size,quality}) {
-  const tier = size === "4K" ? 2 : size === "2K" ? 1 : 0;
-  if (model.startsWith("seedream") || model === "banana") return 5;
-  if (model === "banana2") return [10,10,15][tier];
-  if (model === "banana_pro") return [15,15,20][tier];
-  if (quality === "max") return [30,50,50][tier];
-  if (quality === "xhigh") return [25,30,45][tier];
-  if (quality === "high") return [20,25,40][tier];
-  return [10,10,15][tier];
+  const rate = pricing.tripo.images[model][size];
+  return typeof rate === "number" ? rate : rate[quality];
 }
 function trConvertOptions(values) {
   const options = {};
@@ -158,38 +152,42 @@ function trConvertOptions(values) {
   return options;
 }
 function trPrice(action,v) {
+  const rates = pricing.tripo;
   if (trMeshGen(action)) {
-    const model = TRIPO_MODELS[v.model];
-    const lines = [[model.name+" 基础",model.base[action === "generation/text-to-model" ? 0 : 1]]];
-    if (v.texture_quality !== "none") lines.push([TRIPO_TEXTURES[v.texture_quality],TRIPO_TEXTURE_COST[v.texture_quality]]);
+    const model = rates.models[v.model];
+    const source = action === "generation/text-to-model" ? "text" :
+      action === "generation/image-to-model" ? "image" : "multiview";
+    const lines = [[TRIPO_MODELS[v.model].name+" 基础",model[source]]];
+    if (v.texture_quality !== "none") lines.push([TRIPO_TEXTURES[v.texture_quality],rates.texture[v.texture_quality]]);
     if (v.geometry_quality === "detailed") lines.push(["超清几何",model.geometry]);
     if (v.quad) lines.push(["四边面网格",model.quad]);
     if (v.smart_low_poly) lines.push(["智能低模",model.low]);
     if (v.generate_parts) lines.push(["分部件生成",model.parts]);
-    if (v.upscale) lines.push(["输入超分（H3.5）",0]);
+    if (v.upscale) lines.push(["输入超分（H3.5）",model.upscale]);
     return lines;
   }
   if (trImageGen(action)) return [[TRIPO_IMAGE_MODELS[v.model]+" · "+v.size,trImageCredits(v)]];
   switch (action) {
-    case "generation/image-to-splat": return [["Gaussian Splat",30]];
-    case "generation/image-to-multiview": return [["AI 补多视图",10]];
+    case "generation/image-to-splat": return [["Gaussian Splat",rates.splat]];
+    case "generation/image-to-multiview": return [["AI 补多视图",rates.multiview]];
     case "generation/edit-multiview": {
       const count = Object.keys(TRIPO_VIEWS).filter(view => v[view].trim()).length;
-      return count ? [[count+" 张编辑图 × ¥0.35",count*5]] : [];
+      return count ? [[count+" 张编辑图 × "+trMoney(rates.editPerView),count*rates.editPerView]] : [];
     }
-    case "models/texture": return [[TRIPO_TEXTURES[v.texture_quality],TRIPO_TEXTURE_COST[v.texture_quality]]];
-    case "models/convert": return Object.keys(trConvertOptions(v)).length ? [["高级转换",10]] : [["基础转换",5]];
-    case "mesh/decimate": return [["重拓扑 "+v.model,{"v4.0":35,"v3.0":35,"v2.0":30,"v1.0":10}[v.model]],
-      ...(["v4.0","v3.0"].includes(v.model) && v.quad ? [["四边面",5]] : [])];
-    case "mesh/uv": return [["智能 UV",20]];
-    case "mesh/segment": return [["网格分割",40]];
-    case "mesh/smartsegment": return v.seg_type === "image" ? [["图片智能分割",85]] : [["模型智能分割",55]];
-    case "mesh/complete": return v.completion_mode === "quick_cap" ? [["快速封口",30]] : [["AI 几何补全",50]];
-    case "animations/rig-check": return [["绑骨前检查",0]];
-    case "animations/rig": return [["自动绑骨",25]];
+    case "models/texture": return [[TRIPO_TEXTURES[v.texture_quality],rates.texture[v.texture_quality]]];
+    case "models/convert": return Object.keys(trConvertOptions(v)).length
+      ? [["高级转换",rates.convert.advanced]] : [["基础转换",rates.convert.basic]];
+    case "mesh/decimate": return [["重拓扑 "+v.model,rates.decimate[v.model]],
+      ...(v.quad && rates.decimateQuad[v.model] ? [["四边面",rates.decimateQuad[v.model]]] : [])];
+    case "mesh/uv": return [["智能 UV",rates.uv]];
+    case "mesh/segment": return [["网格分割",rates.segment]];
+    case "mesh/smartsegment": return [[v.seg_type === "image" ? "图片智能分割" : "模型智能分割",rates.smartSegment[v.seg_type]]];
+    case "mesh/complete": return [[v.completion_mode === "quick_cap" ? "快速封口" : "AI 几何补全",rates.complete[v.completion_mode]]];
+    case "animations/rig-check": return [["绑骨前检查",rates.rigCheck]];
+    case "animations/rig": return [["自动绑骨",rates.rig[v.model]]];
     case "animations/retarget": {
       const count = trSplit(v.animations).length;
-      return count && count <= 5 ? [[count+" 个动作 × ¥0.70",count*10]] : [];
+      return count && count <= 5 ? [[count+" 个动作 × "+trMoney(rates.retargetPerMotion),count*rates.retargetPerMotion]] : [];
     }
     default: return [];
   }
@@ -502,13 +500,17 @@ function initTripo() {
     if (action === defaultAction) hide("views_task",manualViews);
     $("trParameters").hidden = !$("trFields").childElementCount;
     switchProvider(provider);
-    const lines = trPrice(action,activeValues());
-    quote = lines.length ? lines.reduce((sum,[,credits]) => sum + credits,0) : null;
-    budget("tr",quote === null ? null : quote*7);
-    $("trQuote").textContent = quote === null ? "填写任务参数后计算" : `预计 ${trMoney(quote)}／次`;
-    $("trQuoteItems").replaceChildren(...lines.map(([label,credits]) => node("li",label+" · "+trMoney(credits))));
+    refreshQuote();
     refreshPreview();
     setButtons();
+  }
+
+  function refreshQuote() {
+    const lines = trPrice(action,activeValues());
+    quote = lines.length ? lines.reduce((sum,[,credits]) => sum + credits,0) : null;
+    budget("tr",quote === null ? null : trCreditsToCents(quote));
+    $("trQuote").textContent = quote === null ? "填写任务参数后计算" : `预计 ${trMoney(quote)}／次`;
+    $("trQuoteItems").replaceChildren(...lines.map(([label,credits]) => node("li",label+" · "+trMoney(credits))));
   }
 
   function switchProvider(next) {
@@ -709,12 +711,14 @@ function initTripo() {
     const format = String(submitted?.format || task.input?.format || task.input?.out_format || "").toLowerCase();
     const extension = /^[a-z0-9]{1,8}$/.test(format) ? format : task.type === "image_to_splat" ? "splat" : "glb";
     const outputAssets = task.files_expired ? [] : collectAssets(task.output,extension);
-    if (task.status === "success" && (outputAssets.length || task.files_expired)) {
-      taskHistory.record({provider:"tripo",id,assets:outputAssets.length ? outputAssets : undefined,expired:task.files_expired === true,
-        model:submitted?.model || task.input?.model_version || task.input?.model || undefined,
+    if (task.status === "success" || tripoCostCents(task) !== null) {
+      const cost = {provider:"tripo",id,model:submitted?.model || task.input?.model_version || task.input?.model || undefined,
         type:submitted?.type || task.type || undefined,created:resultTime(task.created_at) ?? undefined,
-        expires:resultTime(task.files_expire_at) ?? undefined,estimate:submitted?.estimate,
-        actual:tripoCostCents(task) ?? undefined});
+        estimate:submitted?.estimate,actual:tripoCostCents(task) ?? undefined};
+      if (task.status === "success" && (outputAssets.length || task.files_expired)) {
+        taskHistory.record({...cost,assets:outputAssets.length ? outputAssets : undefined,
+          expired:task.files_expired === true,expires:resultTime(task.files_expire_at) ?? undefined});
+      } else recordCost(cost);
     }
     return outputAssets;
   }
@@ -727,7 +731,9 @@ function initTripo() {
       ["failed","banned","expired"].includes(task.status));
     if (task.status !== "success") return;
     const cents = tripoCostCents(task);
-    $("trCost").textContent = cents === null ? "接口尚未返回实际扣费。" : "实际扣费 "+yuan(cents);
+    $("trCost").textContent = cents !== null ? "实际扣费 "+yuan(cents) :
+      Number.isFinite(task.credits_consumed) ? "已扣 "+task.credits_consumed+" 积分，接口未返回人民币金额。" :
+      "接口尚未返回实际扣费。";
     if (task.files_expire_at && !Number.isNaN(Date.parse(task.files_expire_at))) {
       $("trExpiry").textContent = "产物保留至 "+new Date(task.files_expire_at).toLocaleString();
     }
@@ -772,6 +778,7 @@ function initTripo() {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       actions.append(save,link);
+      addLibraryActions(actions,{provider:"tripo",id,assets:resultAssets},item);
       row.append(node("strong",title[item.type] || item.type),actions);
       $("trAssets").append(row);
     });
@@ -804,6 +811,7 @@ function initTripo() {
   async function queryTask(id,token) {
     const task = await api("tasks/"+id,token);
     const outputAssets = rememberTask(task,id);
+    if (terminal.has(task.status)) pendingTasks.finish("tripo",id);
     if ($("trJob").value.trim() === id) {
       assets = outputAssets;
       renderTask({...task,error_message:
@@ -852,7 +860,7 @@ function initTripo() {
       const inputs = submissionSource();
       const preview = previewItems(inputs,values);
       const source = prepareSource(inputs);
-      const estimate = quote * 7;
+      const estimate = trCreditsToCents(quote);
       setStatus(`正在准备输入并提交 · 预计 ${yuan(estimate)}`);
       Object.assign(body,await source(token));
       const result = await api(endpoint,token,body);
@@ -860,6 +868,8 @@ function initTripo() {
       submissionPreview.commit(preview,id);
       submittedTasks.set(id,{format:body.format || body.out_format,model:body.model,
         type:TRIPO_ACTIONS[endpoint][1],estimate});
+      pendingTasks.track("tripo",id,submittedTasks.get(id));
+      recordCost({provider:"tripo",id,...submittedTasks.get(id)});
       clearResult();
       $("trJob").value = id;
       setStatus("已创建任务，等待 Tripo 返回结果。");
@@ -984,7 +994,20 @@ function initTripo() {
 
   return {
     isBusy:() => working || polling,
+    refreshQuote,
     refreshPreview,
+    async resumeTask(entry) {
+      const task = await api("tasks/"+trId(entry.id),key());
+      submittedTasks.set(entry.id,entry);
+      rememberTask(task,entry.id);
+      return task.status;
+    },
+    applyPreset({action:target,values}) {
+      const profile = validateProfile({provider:"tripo",key:"",prefix:"",action:target,drafts:{[target]:values}});
+      saveDraft();
+      valuesByAction.set(target,profile.drafts.get(target));
+      showAction(target,undefined,false);
+    },
     async refreshHistory(entry) {
       const task = await api("tasks/"+trId(entry.id),key());
       const outputAssets = rememberTask(task,entry.id);

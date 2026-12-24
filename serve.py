@@ -1,5 +1,9 @@
 """Serve the local 3D workbench and forward requests to Tencent or Tripo."""
 import argparse
+import base64
+import hashlib
+import os
+import tempfile
 import json
 import re
 import shutil
@@ -20,6 +24,8 @@ from uuid import uuid4
 if sys.flags.isolated:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import apply_update as updates
+from bundle import workbench_source
+from library import LibraryHandler
 
 API = "https://tokenhub.tencentmaas.com/v1/api/3d"
 TRIPO_API = "https://openapi.tripo3d.com/v3"
@@ -76,6 +82,73 @@ def describe_connection_error(error):
     return "NETWORK", "无法连接腾讯 TokenHub，请检查本机网络或代理。"
 
 
+
+# Keep the renderer out of the release and never execute an unverified CDN response.
+VIEWER_MODULES = {
+    "three.module.js": "76dea8151bc9352aef3528b4262e249b2604f62543828328db978d060d61a495",
+    "addons/controls/OrbitControls.js": "5a44a9e86a2a0fb11933eed69bc2cd33c76a496854c1aed6ed776efa87d7b064",
+    "addons/loaders/GLTFLoader.js": "d073b438e6a07e1359741dd5d6c76c953420cc0d4fd84eb1bdde94315540e6a3",
+    "addons/utils/BufferGeometryUtils.js": "9be041e96308775d00e2695cc607645b9a9b64fd7c0e759dd8f7c00a8d92becb",
+}
+
+
+def viewer_module(name):
+    digest = VIEWER_MODULES[name]
+    cache = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Hy3D-TokenHub-Studio" / "three-r160"
+    target = cache / name.split("/")[-1]
+    try:
+        if target.stat().st_size < 2_000_000:
+            cached = target.read_bytes()
+            if hashlib.sha256(cached).hexdigest() == digest:
+                return cached
+    except OSError:
+        pass
+    path = name.replace("addons/", "examples/jsm/") if name.startswith("addons/") else "build/" + name
+    for host in ("cdn.jsdelivr.net/npm", "unpkg.com"):
+        try:
+            with UPSTREAM.open(f"https://{host}/three@0.160.0/{path}", timeout=20) as response:
+                content = response.read(2_000_000)
+            if hashlib.sha256(content).hexdigest() != digest:
+                continue
+        except (OSError, HTTPException):
+            continue
+        try:
+            cache.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=cache, delete=False) as out:
+                out.write(content)
+            os.replace(out.name, target)
+        except OSError:
+            pass  # A read-only cache must not prevent viewing this session.
+        return content
+    raise OSError("Viewer module unavailable")
+
+
+def protect_profile(raw, decrypt=False):
+    """Windows current-user DPAPI only. Bind ciphertext to this application's profile."""
+    import ctypes as ct
+    from ctypes import wintypes
+
+    class Blob(ct.Structure):
+        _fields_ = [("length", wintypes.DWORD), ("data", ct.c_void_p)]
+
+    source = Blob(len(raw), ct.cast(ct.c_char_p(raw), ct.c_void_p))
+    context = b"hy3d-tokenhub-studio.profile.v1"
+    entropy = Blob(len(context), ct.cast(ct.c_char_p(context), ct.c_void_p))
+    output = Blob()
+    api = ct.WinDLL("crypt32", use_last_error=True)
+    operation = api.CryptUnprotectData if decrypt else api.CryptProtectData
+    operation.argtypes = [ct.POINTER(Blob), ct.c_void_p, ct.POINTER(Blob), ct.c_void_p,
+                          ct.c_void_p, wintypes.DWORD, ct.POINTER(Blob)]
+    operation.restype = wintypes.BOOL
+    if not operation(ct.byref(source), None, ct.byref(entropy), None, None, 1, ct.byref(output)):
+        raise ct.WinError(ct.get_last_error())
+    try:
+        return ct.string_at(output.data, output.length)
+    finally:
+        ct.memset(output.data, 0, output.length)
+        ct.windll.kernel32.LocalFree(ct.c_void_p(output.data))
+
+
 class WorkbenchServer(ThreadingHTTPServer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -85,7 +158,14 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.stopping = False
 
 
-class AppHandler(BaseHTTPRequestHandler):
+class AppHandler(LibraryHandler, BaseHTTPRequestHandler):
+    hy_domains = ASSET_DOMAINS
+    tripo_domains = TRIPO_ASSET_DOMAINS
+
+    @property
+    def upstream(self):
+        return UPSTREAM
+
     def log_message(self, *_):
         # Avoid logging signed asset URLs or request metadata.
         pass
@@ -97,6 +177,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.end_headers()
         self.wfile.write(content)
 
@@ -187,19 +268,59 @@ class AppHandler(BaseHTTPRequestHandler):
             return self.problem(502, "连接 COS 失败，请检查网络和代理。", "COS_NETWORK")
         self.reply(200, json.dumps({"url": url}).encode())
 
+    def profile_control(self, body):
+        if sys.platform != "win32":
+            return self.problem(400, "本机加密需要 Windows。")
+        try:
+            value = body["value"]
+            if not isinstance(value, str):
+                raise ValueError
+            decrypt = self.path == "/local/unprotect"
+            if decrypt:
+                raw = protect_profile(base64.b64decode(value, validate=True), True)
+            else:
+                raw = value.encode("utf-8")
+            if len(raw) > 1024 * 1024 or json.loads(raw).get("app") != "hy3d-tokenhub-studio":
+                raise ValueError
+            if decrypt:
+                result = raw.decode("utf-8")
+            else:
+                encrypted = protect_profile(raw)
+                if protect_profile(encrypted, True) != raw:
+                    raise ValueError
+                result = base64.b64encode(encrypted).decode("ascii")
+        except (ValueError, AttributeError, KeyError, OSError, RecursionError):
+            return self.problem(400, "配置加解密失败，请使用保存配置时的 Windows 用户。")
+        self.reply(200, json.dumps(dict(value=result), ensure_ascii=False).encode())
+
     def local_control(self):
         if (self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}"
                 or self.headers.get_content_type() != "application/json"):
             return self.problem(403, "请从本地工作台操作。")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 256:
+            limit = 2_200_000 if self.path in ("/local/protect", "/local/unprotect") else 32768
+            if not 0 < size <= limit:
                 raise ValueError
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):
                 raise ValueError
         except ValueError:
             return self.problem(400, "操作参数无效。")
+        if self.path.startswith("/library/"):
+            return self.library_post(self.path[len("/library/"):], body)
+        if self.path in ("/local/protect", "/local/unprotect"):
+            return self.profile_control(body)
+        if self.path == "/local/pricing":
+            try:
+                url = f"https://raw.githubusercontent.com/{updates.REPO}/main/pricing.json"
+                with UPSTREAM.open(url, timeout=20) as response:
+                    table = response.read(65537)
+                if len(table) > 65536 or not isinstance(json.loads(table), dict):
+                    raise ValueError
+            except (OSError, HTTPException, ValueError, RecursionError):
+                return self.problem(502, "无法获取 GitHub 价目表，请检查网络或手动导入。")
+            return self.reply(200, table)
         if self.path == "/local/exit":
             with self.server.state_lock:
                 if self.server.active > 1:
@@ -251,7 +372,7 @@ class AppHandler(BaseHTTPRequestHandler):
     def post(self):
         if not self.local_request():
             return self.problem(403, "请从本地启动地址打开页面。")
-        if self.path.startswith("/local/"):
+        if self.path.startswith(("/local/", "/library/")):
             return self.local_control()
         if self.path == "/api/cos-upload":
             return self.upload_view()
@@ -380,8 +501,26 @@ class AppHandler(BaseHTTPRequestHandler):
         if route.path == "/api/version":
             return self.reply(200, json.dumps(dict(app="hy3d-tokenhub-studio", version=updates.version())).encode())
         if route.path == "/":
-            return self.reply(200, APP.read_bytes(), "text/html; charset=utf-8")
-        if route.path in ("/tripo.js", "/workbench.js"):
+            html = APP.read_bytes()
+            if sys.platform == "win32":
+                html = html.replace(b'<html lang="zh-CN">', b'<html lang="zh-CN" data-dpapi="1">', 1)
+            return self.reply(200, html, "text/html; charset=utf-8")
+        if route.path.startswith(("/library/", "/viewer/")):
+            if (self.headers.get("Sec-Fetch-Site") != "same-origin" and
+                    self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}"):
+                return self.problem(403, "请从本地工作台访问模型库。")
+            if route.path.startswith("/library/"):
+                return self.library_get(route)
+            try:
+                module = viewer_module(route.path[len("/viewer/"):])
+            except KeyError:
+                return self.problem(404, "预览组件不存在。")
+            except OSError:
+                return self.problem(502, "无法下载或校验预览组件。")
+            return self.reply(200, module, "text/javascript; charset=utf-8")
+        if route.path == "/workbench.js":
+            return self.reply(200, workbench_source().encode("utf-8"), "text/javascript; charset=utf-8")
+        if route.path == "/tripo.js":
             return self.reply(200, APP.with_name(route.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if route.path == "/api/check":
             return self.check_connection()

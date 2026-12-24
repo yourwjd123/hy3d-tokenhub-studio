@@ -19,3 +19,9 @@
 !/.github/workflows/*.yml
 !/windows/notes/
 !/windows/notes/*.md
+!/bundle.py
+!/library.py
+!/library.js
+!/studio.js
+!/pricing.js
+!/pricing.json

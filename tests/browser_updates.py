@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import shutil
+import sys
 import unittest
 from urllib.parse import urlsplit
 
@@ -10,6 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from bundle import workbench_source
+
 ORIGIN = "http://127.0.0.1:8765"
 APP = "hy3d-tokenhub-studio"
 # Captured from v1.1.0 with synthetic credentials. Keep independent of the current form defaults.
@@ -84,6 +88,8 @@ class WorkbenchUpdates(unittest.TestCase):
         if request.url.startswith(ORIGIN + "/") and request.method == "GET" and path in (
             "/", "/workbench.js", "/tripo.js", "/updates.js"
         ):
+            if path == "/workbench.js":
+                return route.fulfill(body=workbench_source(), content_type="text/javascript")
             return route.fulfill(path=ROOT / (path[1:] or "index.html"))
         if request.url == ORIGIN + path and request.method == "POST" and path in self.replies:
             if path.startswith("/local/"):
