@@ -102,6 +102,7 @@ class LibraryTests(TestCase):
     def test_auto_only_glb_and_manual_import(self):
         other = dict(self.data, name="model.fbx", url="https://cdn.tripo3d.com/m.fbx", platform="tripo")
         self.assertTrue(self.post("save", other)["skipped"])
+        self.assertTrue(self.post("save", dict(other, name="model.glb"))["skipped"])
         self.post("settings", {"auto": False})
         self.assertTrue(self.post("save", self.data)["skipped"])
         self.fetch.assert_not_called()
@@ -110,6 +111,20 @@ class LibraryTests(TestCase):
         self.assertEqual(saved["platform"], "tripo")
         self.assertEqual((self.folder / saved["name"]).read_bytes(), b"FBX")
         self.assertEqual(self.handler.library_get(urlsplit("/library/file/" + saved["id"]))["error"], 415)
+
+    def test_changing_folder_during_transfer_cancels_the_old_write(self):
+        other = self.root / "other"
+        other.mkdir()
+
+        def select_while_downloading(*args, **kwargs):
+            with mock.patch.object(lib, "pick_folder", return_value=other):
+                self.post("browse", {})
+            return download()
+
+        self.fetch.side_effect = select_while_downloading
+        self.assertTrue(self.post("save", self.data)["skipped"])
+        self.assertEqual(list(self.folder.iterdir()), [])
+        self.assertEqual(list(other.iterdir()), [])
 
     def test_unsupported_names_origins_and_ids(self):
         for name in ("../a.glb", r"..\a.glb", "NUL.glb", "a:b.glb", "a.glb ", "a.exe", "a.glb\x00"):

@@ -85,6 +85,10 @@ def describe_connection_error(error):
 
 # Keep the renderer out of the release and never execute an unverified CDN response.
 VIEWER_MODULES = {
+    "addons/loaders/DRACOLoader.js": "65c114ecb7b349cdc59c75b2c92d19cca672a138060dba0f60f64262fa40408c",
+    "addons/libs/meshopt_decoder.module.js": "01f48524f4bac6141eaba07e94cc36e7ee56f311796fa6117c159842941b0468",
+    "addons/libs/draco/gltf/draco_decoder.wasm": "a680d927bed9cb864ddbd63521868891af2bfbe755092761b4837487618df8ac",
+    "addons/libs/draco/gltf/draco_wasm_wrapper.js": "8bb2952d2ba7d67e1414f8df819410cb0434a666be53f671fff75f68843d76f6",
     "three.module.js": "76dea8151bc9352aef3528b4262e249b2604f62543828328db978d060d61a495",
     "addons/controls/OrbitControls.js": "5a44a9e86a2a0fb11933eed69bc2cd33c76a496854c1aed6ed776efa87d7b064",
     "addons/loaders/GLTFLoader.js": "d073b438e6a07e1359741dd5d6c76c953420cc0d4fd84eb1bdde94315540e6a3",
@@ -517,7 +521,8 @@ class AppHandler(LibraryHandler, BaseHTTPRequestHandler):
                 return self.problem(404, "预览组件不存在。")
             except OSError:
                 return self.problem(502, "无法下载或校验预览组件。")
-            return self.reply(200, module, "text/javascript; charset=utf-8")
+            mime = "application/wasm" if route.path.endswith(".wasm") else "text/javascript; charset=utf-8"
+            return self.reply(200, module, mime)
         if route.path == "/workbench.js":
             return self.reply(200, workbench_source().encode("utf-8"), "text/javascript; charset=utf-8")
         if route.path == "/tripo.js":

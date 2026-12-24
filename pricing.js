@@ -211,7 +211,7 @@ function initPricing() {
         <button id="resetPricing" type="button">恢复内置价目表</button>
         <input type="file" id="pricingFile" hidden accept=".json,application/json">
       </div>
-      <small>价目表由本项目维护。可导出 JSON，修改后再导入。centPerCredit 为每积分的人民币分数，其余价格为积分数。更改仅影响后续估价，历史金额保持不变。</small>
+      <small>价目表由本项目维护。可导出 JSON，修改后再导入。centPerCredit 表示每积分值多少分钱，其余价格以积分为单位。更改仅影响后续估价，历史金额保持不变。</small>
       <p id="pricingStatus" class="message" role="status" hidden></p>
     </section>`;
   for (const id of ["costFrom","costTo","costProvider","costModel","costGroup"]) $(id).onchange = renderCosts;
@@ -254,7 +254,7 @@ function initPricing() {
     const response = await fetch("/local/pricing",{method:"POST",headers:{"Content-Type":"application/json"},
       body:"{}",credentials:"omit",mode:"same-origin",redirect:"error"});
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "无法获取价目表，请稍后重试。");
+    if (!response.ok) throw new Error(data.error || data.message || "无法获取价目表，请稍后重试。");
     return data;
   });
   $("importPricing").onclick = () => $("pricingFile").click();
@@ -281,4 +281,5 @@ function initPricing() {
     status("本机价目表无法读取，当前使用内置价目表。",true);
   }
   apply(saved);
+  if (!panel.hidden) renderCosts();
 }

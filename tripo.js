@@ -701,7 +701,7 @@ function initTripo() {
 
   function clearResult() {
     assets = [];
-    for (const id of ["trCost","trExpiry","trAssets","trPreview","trNext"]) $(id).replaceChildren();
+    for (const id of ["trCost","trExpiry","trAssets","trPreview","trNext","trArchive"]) $(id).replaceChildren();
     $("trPreview").hidden = true;
     $("trAssetNote").textContent = "任务完成后可预览和下载生成结果。";
   }
@@ -711,7 +711,7 @@ function initTripo() {
     const format = String(submitted?.format || task.input?.format || task.input?.out_format || "").toLowerCase();
     const extension = /^[a-z0-9]{1,8}$/.test(format) ? format : task.type === "image_to_splat" ? "splat" : "glb";
     const outputAssets = task.files_expired ? [] : collectAssets(task.output,extension);
-    if (task.status === "success" || tripoCostCents(task) !== null) {
+    if (task.status === "success" || (terminal.has(task.status) && tripoCostCents(task) !== null)) {
       const cost = {provider:"tripo",id,model:submitted?.model || task.input?.model_version || task.input?.model || undefined,
         type:submitted?.type || task.type || undefined,created:resultTime(task.created_at) ?? undefined,
         estimate:submitted?.estimate,actual:tripoCostCents(task) ?? undefined};
@@ -999,7 +999,13 @@ function initTripo() {
     async resumeTask(entry) {
       const task = await api("tasks/"+trId(entry.id),key());
       submittedTasks.set(entry.id,entry);
-      rememberTask(task,entry.id);
+      const results = rememberTask(task,entry.id);
+      if (task.status === "success" && !working && !polling && !$("trJob").value.trim()) {
+        clearResult();
+        $("trJob").value = entry.id;
+        assets = results;
+        renderTask({...task,error_message:""},entry.id);
+      }
       return task.status;
     },
     applyPreset({action:target,values}) {

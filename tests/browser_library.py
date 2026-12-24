@@ -81,7 +81,7 @@ class LibraryUI(unittest.TestCase):
                 elif path == "/library/browse":
                     self.state.update(folder="D:/新模型")
                 elif path == "/library/rename":
-                    if data["name"] == "车.obj":
+                    if data["name"] == "已占用.fbx":
                         return route.fulfill(status=400, json={"message": "同名文件"})
                     item = next(item for item in self.state["items"] if item["id"] == data["id"])
                     item.update(name=data["name"], id="new")
@@ -108,6 +108,10 @@ class LibraryUI(unittest.TestCase):
         p.click("#libPrev")
         p.fill("#libSearch", "飞船")
         expect(p.locator("#libList button")).to_have_count(1)
+        p.fill("#libName", "已占用")
+        p.press("#libName", "Enter")
+        expect(p.locator("#libStatus")).to_contain_text("同名文件")
+        expect(p.locator("#libFileTitle")).to_have_text("飞船.fbx")
         p.fill("#libName", "月球飞船")
         p.press("#libName", "Enter")
         expect(p.locator("#libFileTitle")).to_have_text("月球飞船.fbx")
@@ -115,25 +119,22 @@ class LibraryUI(unittest.TestCase):
 
     def test_archive_only_glb_and_manual_fbx(self):
         p = self.page
-        p.evaluate("""async () => {
+        p.evaluate("""() => {
           const assets = [
             {type:'model',url:'https://example.invalid/input.GLB?token=1'},
             {type:'model',url:'https://example.invalid/input.fbx',extension:'glb'},
             {type:'preview',url:'https://example.invalid/view.jpg'}
           ];
-          const entry = {provider:'tripo',id:'task-id',assets};
-          await archiveResult(entry);
-          const row = document.createElement('div');
-          row.id = 'testRow';
-          document.body.prepend(row);
-          assets.forEach(asset => addLibraryActions(row,entry,asset));
+          taskHistory.record({provider:'tripo',id:'task-id',assets});
         }""")
+        p.click("#historyPanel summary")
+        expect(p.locator("#historyMessage")).to_contain_text("已自动入库")
         self.assertEqual(len(self.saves), 1)
         self.assertTrue(self.saves[0]["auto"])
         self.assertTrue(self.saves[0]["name"].endswith(".glb"))
-        expect(p.locator("#testRow button")).to_have_count(2)
-        p.locator("#testRow button", has_text="FBX").click()
-        expect(p.locator("#testRow button", has_text="查看模型库")).to_be_visible()
+        expect(p.locator("#historyList button", has_text="入库")).to_have_count(2)
+        p.locator("#historyList button", has_text="入库 FBX").click()
+        expect(p.locator("#historyList button", has_text="查看模型库")).to_be_visible()
         self.assertFalse(self.saves[1]["auto"])
         self.assertTrue(self.saves[1]["name"].endswith(".fbx"))
 

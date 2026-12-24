@@ -248,10 +248,11 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <h2 id="assetTitle">生成结果</h2>
 <div class="stack">
 <label class="field">文件名前缀<input id="prefix" value="hunyuan-3d" maxlength="80"></label>
-<p class="sub">保存时可选择文件名和目录。若浏览器没有保存对话框功能，文件会进入浏览器配置的下载目录。</p>
+<p class="sub">「入库」保存到模型库所选目录，「下载」使用浏览器保存。默认只自动入库 GLB，可在模型库关闭。</p>
 <p class="sub" id="assetNote">任务完成后可预览和下载生成结果。</p>
 <div id="preview" hidden></div>
 <div id="assets" hidden></div>
+<small id="hyArchive" role="status"></small>
 </div>
 </section>
 </aside>
@@ -314,10 +315,11 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <h2 id="trAssetTitle">生成结果</h2>
 <div class="stack">
 <label class="field">文件名前缀<input id="trPrefix" value="tripo-3d" maxlength="80"></label>
-<p class="sub">保存时可选择文件名和目录。若浏览器没有保存对话框功能，文件会进入浏览器配置的下载目录。</p>
+<p class="sub">「入库」保存到模型库所选目录，「下载」使用浏览器保存。默认只自动入库 GLB，可在模型库关闭。</p>
 <p class="sub" id="trAssetNote">任务完成后可预览和下载生成结果。</p>
 <div id="trPreview" hidden></div>
 <div id="trAssets"></div>
+<small id="trArchive" role="status"></small>
 <div class="actions" id="trNext"></div>
 </div>
 </section>
@@ -1007,6 +1009,7 @@ function rememberHyResult(model,id,data) {
 
 function renderAssets(data,id) {
   currentAssets = hyAssets(data);
+  if (!currentAssets.length) $("hyArchive").textContent = "";
   const preview = currentAssets.find(a => a.type === "preview");
   $("preview").replaceChildren();
   $("preview").hidden = !preview;

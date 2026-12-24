@@ -1,4 +1,5 @@
 """Local model library. Only the native folder picker can change the root."""
+import base64
 import hashlib
 import json
 import os
@@ -40,8 +41,7 @@ $owner.ShowInTaskbar = $false
 $owner.Opacity = 0
 $owner.Show()
 if ($picker.ShowDialog($owner) -eq 'OK') {
-    [Console]::OutputEncoding = [Text.Encoding]::UTF8
-    [Console]::Write($picker.SelectedPath)
+    [Console]::Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($picker.SelectedPath)))
 }
 """
     try:
@@ -50,7 +50,8 @@ if ($picker.ShowDialog($owner) -eq 'OK') {
                                 creationflags=subprocess.CREATE_NO_WINDOW, timeout=300)
     except (subprocess.SubprocessError, OSError):
         raise LibraryError("无法打开文件夹选择器，或选择已超时。")
-    selected = result.stdout.decode("utf-8-sig")
+    # PowerShell 5 uses a locale-dependent console code page by default.
+    selected = base64.b64decode(result.stdout.strip(), validate=True).decode("utf-8")
     return Path(selected) if selected else None
 
 

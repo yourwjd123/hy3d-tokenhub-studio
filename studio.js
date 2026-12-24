@@ -216,7 +216,7 @@ function initPendingTasks() {
         if (["completed","success","failed","expired","cancelled","banned"].includes(state)) {
           finish(provider,id);
           const done = ["completed","success"].includes(state);
-          profileStatus("已恢复任务 "+id+(done ? "，结果可在历史产物中查看。" : "，状态为 "+state+"。"),!done);
+          profileStatus("已恢复任务 "+id+(done ? "，请查看生成结果或历史产物。" : "，状态为 "+state+"。"),!done);
           return;
         }
         messages.set(k,"正在恢复查询");

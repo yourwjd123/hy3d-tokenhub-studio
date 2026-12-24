@@ -44,13 +44,19 @@ async function saveToLibrary(entry,asset,auto) {
 // auto-save preference and deduplicates repeated queries and signed URLs.
 async function archiveResult(entry) {
   if (location.protocol === "file:" || entry.expired || !entry.assets) return;
+  function notify(message) {
+    $("historyMessage").textContent = message;
+    const hy = entry.provider === "hy";
+    if ($(hy ? "job" : "trJob").value.trim() === entry.id)
+      $(hy ? "hyArchive" : "trArchive").textContent = message;
+  }
   for (const asset of entry.assets) {
     if (libraryExtension(asset) !== "glb") continue;
     try {
       const result = await saveToLibrary(entry,asset,true);
-      if (!result.skipped && !result.duplicate) $("historyMessage").textContent = "已自动入库 "+result.item.name;
+      if (!result.skipped) notify((result.duplicate ? "已在模型库中 · " : "已自动入库 · ")+result.item.name);
     } catch (error) {
-      $("historyMessage").textContent = "自动入库失败。"+error.message;
+      notify("自动入库失败。"+error.message);
     }
   }
 }
@@ -270,7 +276,7 @@ function validateEmbeddedGLB(bytes) {
       header.getUint32(4,true) !== 2 || header.getUint32(8,true) !== bytes.byteLength ||
       header.getUint32(16,true) !== 0x4e4f534a) throw new Error("文件不是有效的 GLB 2.0 模型。");
   const json = new TextDecoder().decode(new Uint8Array(bytes,20,header.getUint32(12,true)));
-  JSON.parse(json,(key,value) => {
+  return JSON.parse(json,(key,value) => {
     if (key === "uri" && !/^data:(application\/(octet-stream|gltf-buffer)|image\/(png|jpeg|webp|avif));base64,/i.test(value))
       throw new Error("已阻止加载外部资源。请使用贴图和几何数据均已嵌入的 GLB 文件。");
     return value;
@@ -394,7 +400,7 @@ function createModelViewer() {
     const {signal} = request;
     active = request;
     note.textContent = "正在加载模型查看器…";
-    let object;
+    let object,draco;
     try {
       const [T,{OrbitControls},{GLTFLoader}] = await Promise.all([
         import("three"),import("/viewer/addons/controls/OrbitControls.js"),import("/viewer/addons/loaders/GLTFLoader.js")
@@ -408,13 +414,24 @@ function createModelViewer() {
       const response = await fetch("/library/file/"+encodeURIComponent(item.id),{signal,redirect:"error",mode:"same-origin"});
       if (!response.ok) throw new Error("文件不可用。请刷新模型库。");
       const bytes = await response.arrayBuffer();
-      validateEmbeddedGLB(bytes);
+      const {extensionsUsed = []} = validateEmbeddedGLB(bytes);
       const manager = new T.LoadingManager();
       manager.setURLModifier(url => {
         if (/^(blob:|data:)/i.test(url)) return url;
         throw new Error("已阻止加载外部资源。");
       });
-      const gltf = await new GLTFLoader(manager).parseAsync(bytes,"");
+      const loader = new GLTFLoader(manager);
+      if (extensionsUsed.includes("KHR_draco_mesh_compression")) {
+        const {DRACOLoader} = await import("/viewer/addons/loaders/DRACOLoader.js");
+        draco = new DRACOLoader().setDecoderPath("/viewer/addons/libs/draco/gltf/").setWorkerLimit(2);
+        loader.setDRACOLoader(draco);
+      }
+      if (extensionsUsed.includes("EXT_meshopt_compression")) {
+        const {MeshoptDecoder} = await import("/viewer/addons/libs/meshopt_decoder.module.js");
+        loader.setMeshoptDecoder(MeshoptDecoder);
+      }
+      if (signal.aborted) return;
+      const gltf = await loader.parseAsync(bytes,"");
       object = gltf.scene;
       if (signal.aborted) return;
       viewport.set(object);
@@ -425,6 +442,7 @@ function createModelViewer() {
       if (signal.aborted) return;
       note.textContent = "预览失败。"+error.message;
     } finally {
+      draco?.dispose();
       if (object) releaseModel(object);
     }
   }
