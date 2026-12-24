@@ -346,3 +346,102 @@ function initSubmissionPreview(panel) {
     }
   };
 }
+
+function initLocalControls(isBusy) {
+  if (location.protocol === "file:") return;
+  const check = $("checkUpdates");
+  const download = $("downloadUpdate");
+  const exit = $("exitWorkbench");
+  let supported = false;
+  let pending = null;
+  let latest = null;
+  $("localControls").hidden = false;
+
+  // The local service resolves the GitHub release. Never pass a profile, API
+  // credentials or a client-supplied download URL to the updater.
+  async function request(action,body = {}) {
+    let response, data;
+    try {
+      response = await fetch("/local/"+action,{
+        method:"POST", mode:"same-origin", redirect:"error", credentials:"omit",
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
+      });
+      data = await response.json();
+    } catch {
+      throw new Error("无法连接本地工作台。请检查服务是否仍在运行。");
+    }
+    if (!response.ok || data.error) throw new Error(data.error || data.message || "操作失败，请稍后重试。");
+    return data;
+  }
+
+  function message(text,error = false) {
+    $("updatePanel").hidden = false;
+    $("updatePanel").classList.toggle("error",error);
+    $("updateMessage").textContent = text;
+  }
+
+  async function run(operation) {
+    check.disabled = download.disabled = exit.disabled = true;
+    try {
+      await operation();
+    } catch (error) {
+      message(error.message,true);
+    } finally {
+      check.disabled = !supported || !!pending;
+      download.disabled = exit.disabled = false;
+    }
+  }
+
+  function ready(version) {
+    pending = version;
+    $("updateActions").hidden = true;
+    message(`v${version} 已就绪。请保存需要保留的设置，点击「退出工作台」，再双击 Hy3D.exe 完成更新。原浏览器中已保存的密钥和设置会保留。`);
+  }
+
+  check.onclick = () => run(async () => {
+    $("updateActions").hidden = true;
+    message("正在检查 GitHub 最新正式版…");
+    const release = await request("check");
+    if (!release.available) {
+      message(`当前已是最新版（v${release.version}）。`);
+      return;
+    }
+    latest = release.latest;
+    const size = release.size ? " · "+Math.ceil(release.size/1024)+" KB" : "";
+    message(`发现新版本 v${latest}（Windows x64${size}）。下载后将在下次启动时安装。`);
+    $("releaseNotes").href = "https://github.com/yourwjd123/hy3d-tokenhub-studio/releases/latest";
+    $("updateActions").hidden = false;
+  });
+
+  download.onclick = () => run(async () => {
+    message(`正在下载并校验 v${latest}…`);
+    const result = await request("download",{version:latest});
+    ready(result.pending);
+  });
+
+  const dialog = $("exitedDialog");
+  dialog.oncancel = event => event.preventDefault();
+  exit.onclick = () => {
+    if (isBusy()) {
+      message("有任务正在提交或查询。请等待请求完成或记下任务 ID 并停止轮询后再退出。",true);
+      return;
+    }
+    const prompt = "确定停止本机工作台吗？所有页面的本地服务都会停止，云端任务会继续。请先保存配置、记下任务 ID 并等待上传和下载完成。未保存的输入和选图不会恢复。";
+    if (!confirm(prompt)) return;
+    run(async () => {
+      await request("exit");
+      $("exitedMessage").textContent = pending
+        ? `可关闭此页面。请重新打开 Hy3D.exe 安装 v${pending}。`
+        : "本地服务已停止，可以关闭此页面。";
+      dialog.showModal();
+    });
+  };
+
+  run(async () => {
+    const status = await request("status");
+    supported = status.supported;
+    $("appVersion").textContent = "v"+status.version;
+    if (!supported) check.title = "仅 Windows x64 支持手动更新";
+    if (status.pending) ready(status.pending);
+  });
+}

@@ -5,15 +5,21 @@ import re
 import shutil
 import socket
 import ssl
+import sys
+import zipfile
 from http.client import HTTPException
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Timer
+from threading import Lock, Timer
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import uuid4
+
+if sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import apply_update as updates
 
 API = "https://tokenhub.tencentmaas.com/v1/api/3d"
 TRIPO_API = "https://openapi.tripo3d.com/v3"
@@ -70,6 +76,15 @@ def describe_connection_error(error):
     return "NETWORK", "无法连接腾讯 TokenHub，请检查本机网络或代理。"
 
 
+class WorkbenchServer(ThreadingHTTPServer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.state_lock = Lock()
+        self.update_lock = Lock()
+        self.active = 0
+        self.stopping = False
+
+
 class AppHandler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         # Avoid logging signed asset URLs or request metadata.
@@ -81,6 +96,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(content)
 
@@ -171,9 +187,72 @@ class AppHandler(BaseHTTPRequestHandler):
             return self.problem(502, "连接 COS 失败，请检查网络和代理。", "COS_NETWORK")
         self.reply(200, json.dumps({"url": url}).encode())
 
+    def local_control(self):
+        if (self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}"
+                or self.headers.get_content_type() != "application/json"):
+            return self.problem(403, "请从本地工作台操作。")
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 256:
+                raise ValueError
+            body = json.loads(self.rfile.read(size))
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self.problem(400, "操作参数无效。")
+        if self.path == "/local/exit":
+            with self.server.state_lock:
+                if self.server.active > 1:
+                    return self.problem(409, "其他页面仍在请求或下载，请稍后退出。")
+                self.server.stopping = True
+            try:
+                self.reply(200, b'{"ok":true}')
+            finally:
+                self.server.shutdown()
+            return
+        if not self.server.update_lock.acquire(blocking=False):
+            return self.problem(409, "正在检查或下载更新，请稍后重试。")
+        try:
+            if self.path == "/local/status":
+                result = dict(version=updates.version(), supported=updates.supported(),
+                              pending=updates.pending())
+            elif not updates.supported():
+                return self.problem(400, "请使用 Windows x64 正式版。")
+            elif self.path == "/local/check":
+                result = updates.check()
+            elif self.path == "/local/download":
+                result = updates.download(body.get("version"))
+            else:
+                return self.problem(404, "操作不存在。")
+        except updates.UpdateError as error:
+            return self.problem(502, str(error))
+        except OSError:
+            return self.problem(500, "无法读写安装目录，请检查权限和磁盘空间。")
+        except (ValueError, TypeError, AttributeError, KeyError, SyntaxError, zipfile.BadZipFile, RuntimeError):
+            return self.problem(502, "版本信息或安装包损坏，请查看 GitHub 发布说明。")
+        finally:
+            self.server.update_lock.release()
+        self.reply(200, json.dumps(result).encode())
+
+    def dispatch(self, handler):
+        with self.server.state_lock:
+            if self.server.stopping:
+                return self.problem(503, "工作台正在退出。")
+            self.server.active += 1
+        try:
+            handler()
+        finally:
+            with self.server.state_lock:
+                self.server.active -= 1
+
     def do_POST(self):
+        self.dispatch(self.post)
+
+    def post(self):
         if not self.local_request():
             return self.problem(403, "请从本地启动地址打开页面。")
+        if self.path.startswith("/local/"):
+            return self.local_control()
         if self.path == "/api/cos-upload":
             return self.upload_view()
         if self.path.startswith("/api/tripo/"):
@@ -292,9 +371,14 @@ class AppHandler(BaseHTTPRequestHandler):
         self.reply(200, json.dumps({"result": result, "upstream_status": status}).encode())
 
     def do_GET(self):
+        self.dispatch(self.get)
+
+    def get(self):
         if not self.local_request():
             return self.problem(403, "请从本地启动地址打开页面。")
         route = urlsplit(self.path)
+        if route.path == "/api/version":
+            return self.reply(200, json.dumps(dict(app="hy3d-tokenhub-studio", version=updates.version())).encode())
         if route.path == "/":
             return self.reply(200, APP.read_bytes(), "text/html; charset=utf-8")
         if route.path in ("/tripo.js", "/workbench.js"):
@@ -359,9 +443,11 @@ def main():
         global UPSTREAM, COS_PROXY
         COS_PROXY = {"https": args.proxy}
         UPSTREAM = build_opener(ProxyHandler(COS_PROXY), NoRedirect())
-    with ThreadingHTTPServer(("127.0.0.1", args.port), AppHandler) as server:
+        updates.OPENER = build_opener(ProxyHandler(COS_PROXY), updates.ReleaseRedirect())
+    with WorkbenchServer(("127.0.0.1", args.port), AppHandler) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"打开 {url}  ·  Ctrl+C 退出", flush=True)
+        if sys.stdout is not None:
+            print(f"打开 {url}  ·  Ctrl+C 退出", flush=True)
         if not args.no_browser:
             Timer(0.3, webbrowser.open, args=(url,)).start()
         try:

@@ -28,7 +28,10 @@ details summary{cursor:pointer;font-weight:600}details>div{margin-top:12px}.asse
 .crop-coordinates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .crop-assign{align-items:end}#cropCanvas{display:block;width:100%;height:auto;background:#e7ece9;border-radius:8px;touch-action:none;cursor:crosshair}
 #preview img{display:block;width:100%;max-height:270px;object-fit:contain;background:var(--bg);border-radius:9px}.raw{margin-top:15px}
-.provider-nav{margin-bottom:16px}.estimate strong{font-size:20px}.quote-items{margin:4px 0;padding-left:20px}
+.toolbar{justify-content:space-between;margin-bottom:16px}
+#updatePanel{margin-bottom:16px}#updatePanel .actions{margin-top:8px}
+#exitedDialog{width:min(92vw,420px);padding:24px}#exitedDialog::backdrop{background:var(--bg)}
+.estimate strong{font-size:20px}.quote-items{margin:4px 0;padding-left:20px}
 .result-actions{margin-top:12px}#trPreview img{display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:8px}
 .submission-tools{margin-bottom:10px}.submission-note{overflow-wrap:anywhere}
 .submission-tools button[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
@@ -52,11 +55,25 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <body>
 <main>
 <header><h1>在线 3D 工作台</h1><p>腾讯 TokenHub 与 Tripo · 提交任务、查看结果、保存模型</p></header>
-<div id="launch" class="card message error" hidden>Windows 请双击随附的 Start-Hy3D.bat，以打开可提交任务的本地页面。</div>
-<nav class="actions provider-nav" aria-label="3D 服务">
+<div id="launch" class="card message error" hidden>Windows x64 请双击解压目录中的 Hy3D.exe 打开工作台。</div>
+<div class="actions toolbar">
+<nav class="actions" aria-label="3D 服务">
 <button id="showHy" type="button" class="primary" aria-pressed="true">混元</button>
 <button id="showTripo" type="button" aria-pressed="false">Tripo</button>
 </nav>
+<div id="localControls" class="actions" hidden>
+<small id="appVersion"></small>
+<button id="checkUpdates" type="button" disabled>检查更新</button>
+<button id="exitWorkbench" type="button" disabled>退出工作台</button>
+</div>
+</div>
+<div id="updatePanel" class="message" hidden>
+<p id="updateMessage" role="status"></p>
+<div id="updateActions" class="actions" hidden>
+<button type="button" id="downloadUpdate" class="primary">下载更新</button>
+<a id="releaseNotes" target="_blank" rel="noopener noreferrer">查看 GitHub 发布说明</a>
+</div>
+</div>
 <section class="card" aria-labelledby="profileTitle">
 <h2 id="profileTitle">用户配置</h2>
 <div class="stack">
@@ -288,9 +305,13 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <div class="actions"><strong id="submitImageTitle">图片预览</strong><form method="dialog"><button type="submit" autofocus>关闭预览</button></form></div>
 <img alt="">
 </dialog>
+<dialog id="exitedDialog" class="preview-dialog" aria-labelledby="exitedTitle">
+<h2 id="exitedTitle">工作台已退出</h2>
+<p id="exitedMessage"></p>
+</dialog>
 </main>
 <script src="tripo.js"></script>
-<script src="workbench.js?v=1.1.0"></script>
+<script src="workbench.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -566,6 +587,9 @@ if (untilHyRateChange > 0 && untilHyRateChange <= 2_147_483_647) {
 }
 
 const profileStorageKey = "hy3d-tokenhub-studio.profile";
+// Keep the original snapshot until an explicit save. An unreadable or newer
+// snapshot in another tab must not be silently replaced by blank defaults.
+let loadedProfile;
 const profileFields = [
   "key", "cosId", "cosKey", "cosToken", "cosBucket", "cosRegion",
   "model", "generation", "mode", "prompt", "format", "faces", "polygon", "pbr", "strict",
@@ -633,8 +657,11 @@ function restoreProfile(json) {
 $("saveProfile").onclick = () => {
   try {
     const encoded = encodeProfile(false);
+    const current = localStorage.getItem(profileStorageKey);
+    if (current !== loadedProfile && !confirm("原配置未能恢复，或已在其他页面修改。继续保存会覆盖本机配置和密钥，确定继续吗？")) return;
     taskHistory.save();
     localStorage.setItem(profileStorageKey,encoded);
+    loadedProfile = encoded;
     profileStatus("已保存。下次用同一浏览器打开同一本地地址时会自动恢复。");
   } catch {
     profileStatus("无法保存到浏览器。可以使用「导出 JSON」备份。", true);
@@ -672,8 +699,10 @@ $("profileFile").onchange = async () => {
 };
 
 $("forgetProfile").onclick = () => {
+  if (!confirm("确定清除本机保存的密钥、配置和历史记录吗？此操作无法撤销。")) return;
   try {
     localStorage.removeItem(profileStorageKey);
+    loadedProfile = null;
     taskHistory.forget();
     profileStatus("已清除本机配置和历史。当前页面仍可继续使用。");
   } catch {
@@ -1114,9 +1143,11 @@ try {
     restoreProfile(storedProfile);
     profileStatus("已恢复本机配置。图片请重新选择。");
   }
+  loadedProfile = storedProfile;
 } catch {
   profileStatus("无法恢复本机配置，可以导入已备份的 JSON。", true);
 }
+initLocalControls(() => busy || polling || tripo.isBusy());
 </script>
 </body>
 </html>

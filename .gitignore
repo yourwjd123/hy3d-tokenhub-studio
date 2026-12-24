@@ -5,5 +5,15 @@
 !/workbench.js
 !/tripo.js
 !/serve.py
-!/Start-Hy3D.bat
 !/requirements.txt
+!/VERSION
+!/apply_update.py
+!/windows/
+!/windows/*.cs
+!/windows/*.ps1
+!/windows/*.py
+!/tests/
+!/tests/*.py
+!/.github/
+!/.github/workflows/
+!/.github/workflows/*.yml
