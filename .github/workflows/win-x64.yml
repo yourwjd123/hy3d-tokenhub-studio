@@ -1,5 +1,9 @@
 name: Windows x64
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+    tags: ['v*.*.*']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -7,16 +11,45 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
           architecture: x64
       - run: python -m unittest discover -s tests -v
       - run: ./windows/build.ps1
       - run: python windows/smoke.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: win-x64
           path: dist/hy3d-tokenhub-studio-win-x64.zip
           if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: win-x64
+          path: dist
+      - name: Publish the tested package for the matching version tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "v" + (Get-Content VERSION -Raw).Trim()
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or $tag -cne $env:GITHUB_REF_NAME) { throw "Tag mismatch" }
+          $notes = "windows/notes/$tag.md"
+          if (!(Test-Path $notes)) { throw "Missing release notes" }
+          $package = "dist/hy3d-tokenhub-studio-win-x64.zip"
+          $digest = (Get-FileHash -Algorithm SHA256 $package).Hash.ToLowerInvariant()
+          $run = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          Add-Content $notes "`n[Windows x64 构建与启动测试]($run)`n`nSHA-256 · $digest"
+          gh release create $tag $package --verify-tag --title "在线 3D 工作台 $tag · Windows x64 轻量版" --notes-file $notes --latest

@@ -100,6 +100,8 @@
 
 在装有 Python 3.9+ x64 与 .NET Framework 4.8 的 Windows 上，从仓库根目录运行 PowerShell 脚本 `./windows/build.ps1`。产物为 `dist/hy3d-tokenhub-studio-win-x64.zip`。仅发布此文件，正式版标签为 `v` 加 `VERSION` 文件中的三段版本号。保留包名和文件清单，确保旧版能验证更新。
 
+发布前更新 `VERSION` 并准备对应的 `windows/notes/vX.Y.Z.md`。推送匹配的正式版标签将触发 GitHub Actions，在 Windows x64 上构建、验证并发布为最新版本。普通分支推送仅构建测试。
+
 - `python -m unittest discover -s tests -v` 测试升级、回滚及本地接口。
 - `python tests/browser_updates.py -v` 在隔离浏览器中验证旧版配置恢复，开发环境需另装 Playwright 与 Chromium。
 - `python windows/smoke.py` 在 Windows 上验证打包后的启动、虚拟环境、重复打开、退出和更新流程，运行前请关闭现有工作台。
