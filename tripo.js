@@ -703,6 +703,7 @@ function initTripo() {
   function clearResult() {
     assets = [];
     for (const id of ["trCost","trExpiry","trAssets","trPreview","trNext","trArchive"]) $(id).replaceChildren();
+    $("trShowResult").hidden = true;
     $("trPreview").hidden = true;
     $("trAssetNote").textContent = "任务完成后可预览和下载生成结果。";
   }
@@ -732,6 +733,8 @@ function initTripo() {
       (task.error_message ? " · " + task.error_message : ""),
       ["failed","banned","expired"].includes(task.status));
     if (task.status !== "success") return;
+    $("trShowResult").hidden = false;
+    $("trAssets").dataset.task = id;
     const cents = tripoCostCents(task);
     $("trCost").textContent = cents !== null ? "实际扣费 "+yuan(cents) :
       Number.isFinite(task.credits_consumed) ? "已扣 "+task.credits_consumed+" 积分，接口未返回人民币金额。" :

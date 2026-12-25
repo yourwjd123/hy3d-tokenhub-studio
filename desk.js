@@ -75,6 +75,7 @@ function initDesk() {
   const sample = {name:"瑞狮机甲",sample:true};
   let current = sample, selected = null, state = "", items = [], tab = "all", toastTimer;
   const progress = new Map();
+  let latestResult;
   const isTripo = () => $("hyPanel").hidden;
   const match = (a,b) => a && b && a.provider === b.provider && a.id === b.id;
   const related = (item,entry) => entry && item.task === entry.id &&
@@ -96,6 +97,9 @@ function initDesk() {
   $("closeUpdate").onclick = () => $("updatePanel").hidden = true;
   each("[data-close]",b => b.onclick = () => b.closest("dialog").close());
   each("[data-open]",b => b.onclick = () => $(b.dataset.open).showModal());
+  each(".drawer",d => d.addEventListener("close",() => {
+    if (d.contains($("toast"))) $("toast").hidden = true;
+  }));
   each(".drawer",d => d.addEventListener("click",e => {
     const r = d.getBoundingClientRect();
     if (e.target === d && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)) d.close();
@@ -201,6 +205,7 @@ function initDesk() {
   $("switchView").onclick = () => display($("draftPane").hidden);
   each("#showHy,#showTripo,#usePreset",b => b.addEventListener("click",() => {
     $("showGeneration").click();
+    render();
     sync();
     display(true);
   }));
@@ -265,36 +270,42 @@ function initDesk() {
 
   function downloads(entry) {
     const tr = entry.provider === "tripo";
-    const live = $(tr ? "trJob" : "job").value.trim() === entry.id &&
+    const live = $(tr ? "trAssets" : "assets").dataset.task === entry.id &&
       $(tr ? "trAssets" : "assets").childElementCount > 0;
-    $("assetsBox").hidden = !live || tr;
-    $("trAssetsBox").hidden = !live || !tr;
+    if (live) return showLive(tr);
+    $("assetsBox").hidden = $("trAssetsBox").hidden = true;
     const list = $("selectedAssets");
     list.replaceChildren();
-    if (!live) {
-      list.className = "card stack";
-      if (isExpired(entry)) list.textContent = "云端链接已过期，请从全部任务刷新链接。";
-      else entry.assets.forEach((asset,index) => {
-        const row = document.createElement("div");
-        row.className = "actions";
-        const save = document.createElement("button");
-        save.textContent = "下载 "+asset.type;
-        save.onclick = async () => {
-          save.disabled = true;
-          try { await saveAsset(asset,index,tr ? "/tripo-asset" : "/asset",$(tr ? "trPrefix" : "prefix").value,entry.assets); }
-          catch { status("下载失败，请刷新链接后重试。",true); }
-          finally { save.disabled = false; }
-        };
-        row.append(save);
-        addLibraryActions(row,entry,asset);
-        list.append(row);
-      });
-    }
-    list.hidden = live;
+    list.className = "card stack";
+    if (isExpired(entry)) list.textContent = "云端链接已过期，请从全部任务刷新链接。";
+    else entry.assets.forEach((asset,index) => {
+      const row = document.createElement("div");
+      row.className = "actions";
+      const save = document.createElement("button");
+      save.textContent = "下载 "+asset.type;
+      save.onclick = async () => {
+        save.disabled = true;
+        try { await saveAsset(asset,index,tr ? "/tripo-asset" : "/asset",$(tr ? "trPrefix" : "prefix").value,entry.assets); }
+        catch { status("下载失败，请刷新链接后重试。",true); }
+        finally { save.disabled = false; }
+      };
+      row.append(save);
+      addLibraryActions(row,entry,asset);
+      list.append(row);
+    });
+    list.hidden = false;
     $("resultDialog").showModal();
   }
+  function showLive(tr) {
+    $("selectedAssets").hidden = true;
+    $("assetsBox").hidden = tr;
+    $("trAssetsBox").hidden = !tr;
+    $("resultDialog").showModal();
+  }
+  $("hyShowResult").onclick = () => showLive(false);
+  $("trShowResult").onclick = () => showLive(true);
   $("downloads").onclick = () => downloads(selected);
-  $("trNext").addEventListener("click",() => { $("resultDialog").close(); $("showTripo").click(); });
+  $("trNext").addEventListener("click",() => { $("resultDialog").close(); $("tasksDialog").close(); $("showTripo").click(); });
 
   const day = time => {
     const d = new Date(time);
@@ -302,7 +313,21 @@ function initDesk() {
   };
   function render() {
     const list = $("jobList");
-    const entries = [...pendingTasks.export(),...taskHistory.export()].sort((a,b) =>
+    if (selected && !taskHistory.export().some(e => match(e,selected))) {
+      selected = null;
+      $("downloads").disabled = true;
+    }
+    const pending = pendingTasks.export();
+    const active = pending.find(e => e.provider === (isTripo() ? "tripo" : "hy")) || pending[0];
+    const indicator = $("progressPane");
+    indicator.hidden = !active;
+    if (active) {
+      const tr = active.provider === "tripo";
+      const percent = tr ? progress.get(active.id) : null;
+      indicator.textContent = (tr ? "Tripo" : "混元")+" · "+(percent != null ? percent+"%" : "有未完成任务")+"   ›";
+      indicator.onclick = () => { queryTab(tr); $("tasksDialog").showModal(); };
+    }
+    const entries = [...pending,...taskHistory.export()].sort((a,b) =>
       (b.time || b.updated) - (a.time || a.updated));
     const query = $("jobSearch").value.trim().toLowerCase();
     const source = $("jobSource").value;
@@ -334,7 +359,9 @@ function initDesk() {
       const row = node("button","job");
       const thumb = node("span","thumb"), meta = node("span","meta");
       const image = e.assets?.find(a => /preview|thumbnail|image/i.test(a.type) || /\.(png|jpe?g|webp)$/i.test(new URL(a.url).pathname));
-      if (image && !isExpired(e)) {
+      // Imported histories must never trigger background requests to arbitrary hosts.
+      const trusted = /\.(myqcloud\.com|tencentcos\.cn|qcloudimg\.com|qcloudimg\.tencent-cloud\.cn|tripo3d\.(ai|com))$/i;
+      if (image && !isExpired(e) && trusted.test(new URL(image.url).hostname)) {
         const img = node("img","");
         img.alt = "";
         img.loading = "lazy";
@@ -385,9 +412,9 @@ function initDesk() {
   window.studioDesk = {
     sync,settings,status,render,library,openModel,
     result(entry) {
-      selected = entry;
+      latestResult = entry;
       const model = find(entry);
-      if (model) openModel(model,entry);
+      if (model && !$("workspace").hidden) openModel(model,entry);
       else status("任务完成，可从任务记录查看产物。");
     },
     progress(id,value) {
@@ -395,8 +422,11 @@ function initDesk() {
     },
     saved(entry,item,auto) {
       items = [item,...items.filter(i => i.id !== item.id)];
-      if (/\.glb$/i.test(item.name) && match(entry,selected)) {
-        openModel(item,entry,auto ? "✓  已自动入库" : "✓  已入库");
+      if (/\.glb$/i.test(item.name) && match(entry,latestResult)) {
+        if ($("workspace").hidden) {
+          render();
+          status("已入库 · "+item.name);
+        } else openModel(item,entry,auto ? "✓  已自动入库" : "✓  已入库");
       } else render();
     }
   };

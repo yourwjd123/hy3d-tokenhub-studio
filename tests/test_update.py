@@ -176,6 +176,14 @@ class ServerTests(TestCase):
         finally:
             conn.close()
 
+    def test_proxy_form_accepts_only_local_http_ports(self):
+        self.assertEqual(serve.local_proxy("http://127.0.0.1:7890/"), "http://127.0.0.1:7890")
+        self.assertEqual(serve.local_proxy(""), "")
+        for invalid in [None, "http://localhost:99999", "http://localhost:0",
+                        "http://example.com:7890", "http://user:pass@localhost:7890"]:
+            with self.assertRaises(ValueError):
+                serve.local_proxy(invalid)
+
     def test_status_exit_and_origin(self):
         with mock.patch.object(u, "fetch", side_effect=AssertionError):
             for invalid in [{}, {"Content-Type": "application/json"}, dict(self.headers, Origin="https://example.org"),

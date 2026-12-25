@@ -327,16 +327,54 @@ function createModelViewer(prefix="lib") {
     sunlight.position.set(4,6,5);
     const rim = new T.DirectionalLight(0xe2f2ff,1.9);
     rim.position.set(-4,3,-4);
-    scene.add(new T.HemisphereLight(0xffffff,0xd2dce0,1.9),sunlight,rim);
+    const sky = new T.HemisphereLight(0xffffff,0xd2dce0,1.9);
+    scene.add(sky,sunlight,rim);
+    // Only the small built-in sample needs a shadow pass.
+    let floor;
+    function lighting(sample) {
+      if (sample && !floor) {
+        renderer.shadowMap.type = T.PCFSoftShadowMap;
+        sunlight.shadow.mapSize.set(1024,1024);
+        sunlight.shadow.normalBias = .018;
+        sunlight.shadow.bias = -.0004;
+        floor = new T.Mesh(new T.PlaneGeometry(16,16),new T.ShadowMaterial({opacity:.43}));
+        floor.rotation.x = -Math.PI/2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+      }
+      sunlight.position.set(4,sample ? 9 : 6,5);
+      sky.intensity = sample ? .86 : 1.9;
+      sunlight.castShadow = renderer.shadowMap.enabled = sample;
+    }
     let model,bounds,fit = 1.12;
     function draw() {
-      if (model && container.clientWidth) renderer.render(scene,camera);
+      if (!model || !container.clientWidth) return;
+      if (floor) floor.visible = renderer.shadowMap.enabled && !scene.overrideMaterial;
+      renderer.render(scene,camera);
+      if (prefix === "stage") {
+        const rotation = camera.quaternion.clone().invert();
+        const axes = document.querySelectorAll("#axes i");
+        for (let i=0;i<3;i++) {
+          const v = new T.Vector3().setComponent(i,1).applyQuaternion(rotation);
+          const el = axes[i];
+          const x = v.x*26, y = -v.y*26;
+          el.style.transform = "translate("+x+"px,"+y+"px)";
+          el.style.zIndex = Math.round(10+v.z*10);
+          el.style.setProperty("--length",Math.hypot(x,y)+"px");
+          el.style.setProperty("--angle",Math.atan2(x,-y)+"rad");
+        }
+      }
     }
     function resize() {
       const w = container.clientWidth, h = container.clientHeight;
       if (!w || !h) return;
+      const oldAspect = camera.aspect;
       renderer.setSize(w,h,false);
       camera.aspect = w/h;
+      if (model && oldAspect !== camera.aspect) {
+        const factor = Math.min(oldAspect,1)/Math.min(camera.aspect,1);
+        camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);
+      }
       camera.updateProjectionMatrix();
       draw();
     }
@@ -374,10 +412,11 @@ function createModelViewer(prefix="lib") {
           renderer.clear();
         }
       },
-      set(object) {
+      set(object,sample) {
         const sphere = new T.Box3().setFromObject(object).getBoundingSphere(new T.Sphere());
         if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error("模型没有可显示的几何数据。");
-        fit = object.userData.studioSample === true && prefix === "stage" ? .83 : 1.12;
+        lighting(sample);
+        fit = sample ? .9 : 1.12;
         let faces = 0, vertices = 0;
         object.traverse(node => {
           if (!node.isMesh) return;
@@ -450,7 +489,7 @@ function createModelViewer(prefix="lib") {
         object = gltf.scene;
         if (signal.aborted) return;
       }
-      viewport.set(object);
+      viewport.set(object,!!item.sample);
       object = null;
       note.hidden = true;
       tools.hidden = false;

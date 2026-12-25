@@ -6,23 +6,17 @@
 <meta name="referrer" content="no-referrer">
 <title>在线 3D 工作台</title>
 <style>
-:root{color-scheme:light;--ink:#182422;--muted:#516460;--mint:#d9f3e9;--deep:#174d40;--line:#dce5e1;--bg:#f2f6f4;--paper:#fff}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
-main{max-width:1120px;margin:auto;padding:32px 25px 45px}
-header{background:var(--deep);color:#fff;border-radius:20px;padding:30px 34px;margin-bottom:23px}
-h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,5vw,45px);letter-spacing:-.05em;line-height:1.22}
-header p{color:#cae7de;margin-top:8px}.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
-.card{border:1px solid var(--line);background:var(--paper);border-radius:17px;padding:23px;margin-bottom:16px}
-h2{font-size:20px;margin-bottom:14px}h3{font-size:15px;margin:16px 0 8px}
-.field{display:grid;gap:5px;font-weight:600}.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.stack{display:grid;gap:13px}
-input,select,textarea,button{font:inherit}input:not([type=checkbox]),select,textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid #bdcec7;border-radius:8px;color:var(--ink);background:#fbfdfc}
-textarea{min-height:88px;resize:vertical}small,.sub,footer{color:var(--muted);font-size:13px}
-.check{display:flex;align-items:center;gap:7px}.check input{accent-color:var(--deep)}
-button{cursor:pointer;border:1px solid #adc6be;border-radius:8px;padding:8px 12px;color:var(--deep);background:#f4faf7;font-weight:650}
-button.primary{background:var(--deep);color:#fff;border-color:var(--deep)}button:disabled{opacity:.53;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #338d72;outline-offset:2px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}a{color:#145f4e}.message{border-radius:8px;background:var(--mint);padding:9px 12px;overflow-wrap:anywhere}.message.error{background:#ffe5e1;color:#7c251b}
+body{margin:0;background:var(--bg);color:var(--ink)}
+h1,h2,h3,p{margin:0}
+.card{border:1px solid var(--line);background:var(--paper)}
+.field{display:grid;gap:5px}.split{display:grid;gap:12px}.stack{display:grid;gap:13px}
+input,select,textarea,button{font:inherit}input:not([type=checkbox]),select,textarea{width:100%;min-width:0}
+textarea{min-height:88px;resize:vertical}small,.sub{color:var(--muted);font-size:13px}
+.check{display:flex;align-items:center;gap:7px}
+button{cursor:pointer}button:disabled{opacity:.53;cursor:default}
+:focus-visible{outline:2px solid var(--deep);outline-offset:2px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.message{border-radius:8px;background:var(--mint);padding:9px 12px;overflow-wrap:anywhere}
 pre{padding:10px;background:var(--bg);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:250px;overflow:auto;font-size:12px}
 details summary{cursor:pointer;font-weight:600}details>div{margin-top:12px}.asset{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:12px 0}
 .crop-coordinates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -34,7 +28,7 @@ details summary{cursor:pointer;font-weight:600}details>div{margin-top:12px}.asse
 .estimate strong{font-size:20px}.quote-items{margin:4px 0;padding-left:20px}
 .result-actions{margin-top:12px}#trPreview img{display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:8px}
 .submission-tools{margin-bottom:10px}.submission-note{overflow-wrap:anywhere}
-.submission-tools button[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.submission-tools button[aria-pressed=true]{background:var(--deep);color:#122421;border-color:var(--deep)}
 .submission-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .submission-item{min-width:0;display:grid;align-content:start;gap:4px;padding:8px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere}
 .submission-item strong{font-size:13px}.submission-item small{line-height:1.4}
@@ -46,10 +40,6 @@ details summary{cursor:pointer;font-weight:600}details>div{margin-top:12px}.asse
 .preview-dialog img{display:block;max-width:100%;max-height:78vh;object-fit:contain;margin:auto}
 body:has(.preview-dialog[open]){overflow:hidden}
 .history-entry{align-items:flex-start;overflow-wrap:anywhere}.history-entry .stack{gap:3px}
-footer{display:flex;flex-wrap:wrap;gap:12px}
-@media(max-width:750px){.grid{grid-template-columns:1fr}main{padding:18px 14px}header{padding:24px}.card{padding:17px}}
-@media(max-width:390px){.split{grid-template-columns:1fr}}
-
 :root{color-scheme:dark;--ink:#eff0f4;--muted:#a2a8b6;--mint:#1c3932;--deep:#63efb6;--line:#363941;--bg:#15171d;--paper:#1b1d23;--fill:#252830;--pad:clamp(12px,1.2vw,22px);--gap:clamp(9px,1.45vh,17px);--head:58px;accent-color:var(--deep)}
 body{font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;min-width:740px}
 main{padding:0;max-width:none;height:100dvh;display:flex;flex-direction:column}
@@ -123,10 +113,9 @@ aside,#center{position:relative;min-width:0;display:flex;flex-direction:column;b
 #expandTasks{top:var(--pad);right:var(--pad);color:var(--deep)}
 .closed #stage:not(:fullscreen) #stageTop{right:calc(var(--pad) + 47px)}
 #axes{width:62px;height:60px;right:var(--pad);top:90px;font:bold 13px Arial;pointer-events:none}
-#axes i{position:absolute;font-style:normal;border-radius:50%;text-align:center;line-height:20px;width:20px;background:var(--axis);color:#181a21}
-#axes i:before{content:"";position:absolute;background:var(--axis);width:2px;height:23px;left:9px;top:19px;transform-origin:top}
-#axes i:first-child{--axis:#70d997;left:21px}#axes i:nth-child(2){--axis:#ff6969;right:0;bottom:0}#axes i:last-child{--axis:#7cb1ff;bottom:0}
-#axes i:nth-child(2):before{transform:translateY(-9px) rotate(130deg)}#axes i:last-child:before{transform:translateY(-9px) rotate(-130deg)}
+#axes i{position:absolute;left:22px;top:20px;font-style:normal;border-radius:50%;text-align:center;line-height:18px;width:18px;background:var(--axis);color:#181a21}
+#axes i:before{content:"";position:absolute;z-index:-1;background:var(--axis);width:2px;height:var(--length);left:8px;top:9px;transform-origin:top;transform:rotate(var(--angle))}
+#axes i:first-child{--axis:#ff6969}#axes i:nth-child(2){--axis:#70d997}#axes i:last-child{--axis:#7cb1ff}
 #draftPane{overflow:auto;padding:80px 6% 50px;background:#22252d}
 #stage.draft :is(.ground,#stageScene,#stageViewerTools,#stageReset,#axes,.stats,#stageBottom){visibility:hidden}
 #stage.draft :is(#stageViewerTools,#stageReset){display:none}
@@ -158,6 +147,10 @@ aside,#center{position:relative;min-width:0;display:flex;flex-direction:column;b
 dialog{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}
 dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18px;max-height:90vh}
 .dialog-head{position:sticky;top:0;background:var(--bg);z-index:2;padding:18px 0}
+#saveProfile{margin-left:auto}
+#localViews{grid-template-columns:minmax(0,1fr);gap:7px}
+#localViews .field{grid-template-columns:44px minmax(0,1fr);align-items:center}
+input[type=file]::file-selector-button{color:var(--ink);background:#393f4a;border:0;border-radius:4px;cursor:pointer;padding:4px 7px;margin-right:7px}
 #settingsDialog{margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0}
 #proxyUrl{flex:1}.message.error,.error{color:#ffaba2;background:#412928}
 #updatePanel,#toast{position:fixed;right:18px;top:70px;z-index:10;max-width:min(440px,80vw);padding:14px 18px;box-shadow:0 10px 32px #09091066;border:1px solid #ffffff22}
@@ -167,6 +160,12 @@ dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18
 @container (max-width:480px){.filebar{flex-wrap:wrap}.fileMeta{flex-basis:100%}.stageTools button{font-size:12px;padding:3px}.tool{padding:6px}#stageTop{gap:3px}.stageTools{gap:0}#switchView{position:absolute;top:42px;left:0}#axes{display:none}}
 @media(max-height:810px){:root{--head:50px;--pad:13px;--gap:10px}.block{margin-top:2px;padding-top:11px}.filebar{min-height:67px;padding-block:10px}.pair{min-height:38px}.parameters{gap:8px}}
 @media(max-width:1060px){#appVersion,.online{display:none}.brand{font-size:17px}#localControls{gap:6px}header{gap:2vw}.cost strong{font-size:12px}}
+#expandTasks svg{transform:rotate(180deg)}
+#stage:has(#stageSceneNote:not([hidden])) :is(#axes,#stageBottom,#stageReset){display:none}
+#progressPane{z-index:2;cursor:pointer;color:var(--deep);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#desk.closed #stage:fullscreen #stageTop{right:var(--pad)}
+@media(max-height:700px){:root{--pad:10px;--gap:7px;--head:46px}.block{padding-top:7px;margin:0}.segment button{padding:3px 8px}.parameters{gap:6px}.pair{min-height:35px;padding-block:2px}#pickImage{min-height:58px;gap:0}.top-form h2{font-size:16px}#model{padding:6px 8px}.pin{padding-block:8px}.filebar{min-height:58px;padding-block:7px}}
+@media(max-width:920px){.desk:not(.closed){grid-template-columns:268px minmax(0,1fr) 205px}.rightHead{gap:4px}.rightHead h2{font-size:15px}.taskTabs{gap:2px}.job{gap:6px}.job .thumb{width:40px}}
 </style>
 <script type="importmap">{"imports":{"three":"/viewer/three.module.js"}}</script>
 </head>
@@ -200,7 +199,7 @@ dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18
 </div>
 <div id="hyPanel">
 <div class="form-body">
-<select aria-label="混元模型" id="model"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.6-flash">Hy3D 3.6 Flash</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select>
+<select aria-label="混元模型" id="model"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.6-flash" selected>Hy3D 3.6 Flash</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select>
 <section class="block input-area">
 <div class="line"><h3>输入方式</h3><button id="urlMode" data-i="link">链接</button></div>
 <div class="segment" id="modes"><button data-mode="file">单图</button><button data-mode="localMulti">多视图</button><button data-mode="text">文字</button></div>
@@ -241,7 +240,7 @@ dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18
 </section>
 <section class="block parameters"><h3>输出参数</h3>
 <label class="pair">生成类型<select id="generation"></select></label>
-<div class="pair" id="resolutionField">贴图分辨率<span hidden><select id="resolution"><option value="4k">4K</option><option value="2k">2K</option><option value="8k">8K</option></select></span><div class="segment" id="resButtons"><button data-res="2k">2K</button><button data-res="4k">4K</button><button data-res="8k">8K</button></div></div>
+<div class="pair" id="resolutionField">贴图分辨率<span hidden><select id="resolution"><option value="4k">4K</option><option value="2k" selected>2K</option><option value="8k">8K</option></select></span><div class="segment" id="resButtons"><button data-res="2k">2K</button><button data-res="4k">4K</button><button data-res="8k">8K</button></div></div>
 <label class="pair">输出格式<select id="format"><option value="">GLB（默认）</option><option value="fbx">FBX</option><option value="stl">STL</option><option value="usdz">USDZ</option></select></label>
 <details class="advanced"><summary>高级参数</summary><div class="stack">
 <label class="field" id="facesField">目标面数<input id="faces" type="number" step="1" placeholder="腾讯默认"><small id="faceNote"></small></label><label class="field" id="polyField" hidden>多边形类型<select id="polygon"><option value="triangle">三角面</option><option value="quadrilateral">四边面与三角面</option></select></label><label class="check" id="pbrField"><input id="pbr" type="checkbox">PBR 材质</label><label class="check" id="strictField"><input id="strict" type="checkbox">严格按目标面数</label>
@@ -291,10 +290,10 @@ dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18
 <div class="spacer"></div>
 <button class="tool" id="stageReset" data-i="fit" title="适应窗口"></button>
 <button class="tool" id="fullScreen" data-i="expand" title="全屏预览"></button></div>
-<div id="axes" aria-hidden="true"><i>Y</i><i>X</i><i>Z</i></div>
+<div id="axes" aria-hidden="true"><i>X</i><i>Y</i><i>Z</i></div>
 <div class="stats" id="stageFaces"></div>
 <div id="stageBottom"><button class="tool" id="centerView" data-i="target" title="重置视角"></button><button class="tool" id="gridToggle" data-i="grid" aria-pressed="true" title="地面网格"></button></div>
-<div id="progressPane" hidden></div>
+<button id="progressPane" hidden></button>
 </div>
 <div class="filebar">
 <div class="fileIcon" data-i="cube"></div>
@@ -321,7 +320,7 @@ dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18
 <button id="allJobs" data-open="tasksDialog" data-i="folder">查看全部任务<span>›</span></button>
 </aside>
 </div>
-<dialog class="drawer" id="settingsDialog" aria-label="工作台设置"><div class="dialog-head"><h2>工作台设置</h2><button data-close data-i="close" aria-label="关闭"></button></div>
+<dialog class="drawer" id="settingsDialog" aria-label="工作台设置"><div class="dialog-head"><h2>工作台设置</h2><button id="saveProfile" class="primary" type="button">保存到本机</button><button data-close data-i="close" aria-label="关闭"></button></div>
 
 <section class="card stack">
 <h3>混元 · TokenHub</h3>
@@ -350,7 +349,6 @@ dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18
 <div class="stack">
 <p class="sub">保存两家的密钥、参数和历史产物链接。配置只记录链接和任务信息，不包含导入图片或模型文件。</p>
 <div class="actions">
-<button id="saveProfile" type="button">保存到本机</button>
 <button id="exportProfile" type="button">导出 JSON</button>
 <button id="importProfile" type="button">导入 JSON</button>
 <button id="forgetProfile" type="button">清除本机配置和历史</button>
@@ -373,8 +371,8 @@ dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18
 <div id="hyQueryBox" class="stack"><div class="split">
 <label class="field">查询模型<select id="queryModel"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.6-flash">Hy3D 3.6 Flash（极速版）</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
 <label class="field">任务 ID<input id="job" spellcheck="false" placeholder="提交后自动填入"></label>
-</div><div class="actions"><button id="query" type="button">查询任务</button><button id="stop" type="button" disabled>停止轮询</button></div><div id="status" class="message" role="status" aria-live="polite">等待提交任务</div><small id="requestId"></small><details id="rawDetails" hidden><summary>接口响应</summary><pre id="raw"></pre></details></div>
-<div id="trQueryBox" class="stack"><label class="field">任务 ID<input id="trJob" spellcheck="false" autocomplete="off" placeholder="提交后自动填入"></label><div class="actions"><button id="trQuery" type="button">查询任务</button><button id="trStop" type="button" disabled>停止轮询</button></div><div class="message" id="trStatus" role="status">等待提交任务</div><p class="sub" id="trCost"></p><p class="sub" id="trExpiry"></p></div>
+</div><div class="actions"><button id="query" type="button">查询任务</button><button id="stop" type="button" disabled>停止轮询</button></div><button id="hyShowResult" hidden>查看本次查询结果</button><div id="status" class="message" role="status" aria-live="polite">等待提交任务</div><small id="requestId"></small><details id="rawDetails" hidden><summary>接口响应</summary><pre id="raw"></pre></details></div>
+<div id="trQueryBox" class="stack"><label class="field">任务 ID<input id="trJob" spellcheck="false" autocomplete="off" placeholder="提交后自动填入"></label><div class="actions"><button id="trQuery" type="button">查询任务</button><button id="trStop" type="button" disabled>停止轮询</button></div><button id="trShowResult" hidden>查看本次查询结果</button><div class="message" id="trStatus" role="status">等待提交任务</div><p class="sub" id="trCost"></p><p class="sub" id="trExpiry"></p></div>
 </section><details class="card" id="historyPanel">
 <summary>历史产物</summary>
 <div class="stack">
@@ -694,6 +692,7 @@ function profileStatus(message, error = false) {
   output.textContent = message;
   output.classList.toggle("error", error);
   output.hidden = false;
+  window.studioDesk?.status(message,error);
 }
 
 function encodeProfile(includeHistory = true) {
@@ -740,6 +739,7 @@ function restoreProfile(json) {
   }
   updateForm();
   if (tripoSettings) tripo.restore(tripoSettings);
+  window.studioDesk?.sync();
   taskHistory.merge(history);
   updateHyQuote();
   refreshHyPreview();
@@ -1084,6 +1084,8 @@ function rememberHyResult(model,id,data) {
 }
 
 function renderAssets(data,id) {
+  $("hyShowResult").hidden = !data?.length;
+  $("assets").dataset.task = id || "";
   currentAssets = hyAssets(data);
   if (!currentAssets.length) $("hyArchive").textContent = "";
   const preview = currentAssets.find(a => a.type === "preview");
@@ -1208,7 +1210,7 @@ $("query").onclick = async () => {
 };
 
 $("stop").onclick = () => { stopPoll(); status("已停止本地轮询，云端任务仍可按 ID 查询。"); };
-$("job").addEventListener("input",stopPoll);
+$("job").addEventListener("input",() => { stopPoll(); $("hyShowResult").hidden = true; });
 $("queryModel").addEventListener("change",stopPoll);
 $("check").disabled = location.protocol === "file:";
 $("check").onclick = async () => {
@@ -1262,6 +1264,7 @@ async function startStudio() {
   }
   initPricing();
   initDesk();
+  if ($("profileStatus").classList.contains("error")) window.studioDesk.status($("profileStatus").textContent,true);
   pendingTasks.load();
   initLocalControls(() => busy || polling || tripo.isBusy() || isLibrarySaving() || $("saveProfile").disabled);
 }

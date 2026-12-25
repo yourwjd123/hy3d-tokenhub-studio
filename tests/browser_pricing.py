@@ -60,6 +60,9 @@ class PricingUI(unittest.TestCase):
     def test_independent_update_refreshes_both_quotes_and_persists(self):
         page = self.page
         self.assertEqual(self.requests, [])
+        page.select_option("#model", "hy-3d-3.6")
+        page.click('[data-res="4k"]')
+        page.click("#showPricing")
         self.table["hy"]["hy-3d-3.6"]["4k"]["image"] = 80
         self.table["hy"]["centPerCredit"] = 10
         self.table["tripo"]["models"]["v3.5-20261108"]["multiview"] = 40

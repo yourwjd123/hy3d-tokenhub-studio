@@ -141,10 +141,13 @@ class WorkbenchUpdates(unittest.TestCase):
         self.assert_restored()
 
     def test_failed_check_can_retry_and_current_version_cannot_download(self):
-        self.replies["/local/check"] = {"error": "GitHub unavailable"}
+        self.replies["/local/check"] = {"error": "GitHub unavailable (HTTP 403)"}
         self.open_workbench()
         self.page.click("#checkUpdates")
-        expect(self.page.locator("#updateMessage")).to_contain_text("GitHub unavailable")
+        expect(self.page.locator("#updateMessage")).to_contain_text("HTTP 403")
+        expect(self.page.locator("#manualDownload")).to_be_visible()
+        self.page.click("#closeUpdate")
+        expect(self.page.locator("#updatePanel")).to_be_hidden()
         self.replies["/local/check"] = {"version": "1.2.0", "latest": "1.2.0", "available": False}
         self.page.click("#checkUpdates")
         expect(self.page.locator("#updateMessage")).to_contain_text("最新")

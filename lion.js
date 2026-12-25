@@ -3,7 +3,6 @@
 // Original procedural studio sample. No remote asset, task, or saved model.
 function createLion(T) {
   const root = new T.Group();
-  root.userData.studioSample = true;
   const paint = (color,specular=0x644646,shininess=48) =>
     new T.MeshPhongMaterial({color,specular,shininess});
   const red = paint(0xd9160c,0xe99377,76), ruby = paint(0x780c11), dark = paint(0x242433,0x9296a8);
@@ -109,7 +108,7 @@ function createLion(T) {
     ring(gold,s*1.48,4.55,.31,.16,.038);
     for (const [m,r,x] of [[black,.65,1.5],[brass,.56,1.67],[gold,.48,1.77],[ruby,.4,1.85],[red,.32,1.9]]) {
       const part = disc(m,s*x,3.67,0,r,.19,16);
-      part.rotation.set(0,s*1.57,0);
+      part.rotation.set(0,0,s*1.57);
     }
     ring(gold,s*2,3.67,0,.2,.049).rotation.y=s*1.57;
     oval(gold,s*2,3.67,0,.094);
@@ -163,5 +162,8 @@ function createLion(T) {
     oval(black,s*.223,3.37,1.735,.127,.085,.048).rotation.z=s*.35;
   }
   oval(gold,0,3.53,1.55,.158,.155,.158);
+  root.traverse(node => {
+    if (node.isMesh) node.castShadow = node.receiveShadow = true;
+  });
   return root;
 }

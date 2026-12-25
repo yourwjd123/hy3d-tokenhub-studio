@@ -70,7 +70,7 @@ class LibraryUI(unittest.TestCase):
             if path == "/workbench.js":
                 return route.fulfill(body=workbench_source(), content_type="text/javascript")
             if path == "/local/status":
-                return route.fulfill(json={"supported": True, "version": "1.3.0", "pending": None})
+                return route.fulfill(json={"supported": True, "version": "1.4.0", "pending": None})
             if path.startswith("/viewer/") and CACHE:
                 return route.fulfill(path=Path(CACHE) / Path(path).name, content_type="text/javascript")
             if path.startswith("/library/file/"):
@@ -97,6 +97,110 @@ class LibraryUI(unittest.TestCase):
                 return route.fulfill(json=self.state)
         self.errors.append(request.url)
         route.abort()
+
+    def test_layout_reclaims_space_and_remembers_state(self):
+        p = self.page
+        for width, height in [(1366, 768), (1920, 1080), (1280, 620)]:
+            p.set_viewport_size({"width": width, "height": height})
+            left = p.locator("#generationPanel").bounding_box()
+            stage = p.locator("#stage").bounding_box()
+            right = p.locator("#rightPane").bounding_box()
+            p.click("#collapseTasks")
+            expect(p.locator("#rightPane")).to_be_hidden()
+            self.assertEqual(p.locator("#generationPanel").bounding_box(), left)
+            expanded = p.locator("#stage").bounding_box()
+            self.assertAlmostEqual(expanded["width"], stage["width"]+right["width"], delta=1)
+            self.assertLessEqual(p.locator("#submit").bounding_box()["y"]+40, height)
+            self.assertFalse(p.evaluate("document.body.scrollWidth>innerWidth || document.body.scrollHeight>innerHeight"))
+            p.click("#expandTasks")
+            self.assertEqual(p.locator("#stage").bounding_box(), stage)
+        p.click("#showLibrary")
+        p.click("#collapseTasks")
+        expect(p.locator("#generationPanel")).to_be_visible()
+        p.click("#showPricing")
+        expect(p.locator("#expandTasks")).to_be_visible()
+        p.reload()
+        expect(p.locator("#rightPane")).to_be_hidden()
+        p.click("#expandTasks")
+        expect(p.locator("#rightPane")).to_be_visible()
+
+    def test_submit_once_and_review_provider_results(self):
+        p = self.page
+        calls = []
+
+        def complete(route):
+            calls.append(route.request.post_data_json)
+            route.fulfill(json={"id": "task-01", "status": "completed", "data": [
+                {"type": ext, "url": "https://example.myqcloud.com/lion."+ext}
+                for ext in ["glb", "obj", "fbx"]]})
+
+        p.route(ORIGIN+"/api/submit", complete)
+        p.click("#openSettings")
+        p.fill("#key", "test-token")
+        p.keyboard.press("Escape")
+        p.click('[data-mode="text"]')
+        p.fill("#prompt", "醒狮")
+        p.click("#submit")
+        expect(p.locator("#jobList .job")).to_have_count(1)
+        p.click("#jobList .job")
+        expect(p.locator("#assets .asset")).to_have_count(3)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["prompt"], "醒狮")
+        self.assertEqual(calls[0]["tex_res"], "2k")
+        self.assertEqual(len(self.saves), 1)
+        self.assertTrue(self.saves[0]["name"].endswith(".glb"))
+
+    def test_input_preview_provider_and_missing_key(self):
+        p = self.page
+        p.click('[data-mode="text"]')
+        p.fill("#prompt", "青铜瑞狮")
+        expect(p.locator("#draftPane")).to_be_visible()
+        expect(p.locator("#hySubmitPreview")).to_contain_text("青铜瑞狮")
+        p.click("#switchView")
+        expect(p.locator("#draftPane")).to_be_hidden()
+        p.click('[data-mode="file"]')
+        p.click("#urlMode")
+        expect(p.locator("#imageUrl")).to_be_visible()
+        p.click("#urlMode")
+        p.click('[data-mode="localMulti"]')
+        expect(p.locator("#local-front")).to_be_visible()
+        p.click("#showTripo")
+        expect(p.locator("#trAction")).to_be_visible()
+        p.click("#showHy")
+        p.click('[data-mode="file"]')
+        p.click("#submit")
+        expect(p.locator("#settingsDialog")).to_be_visible()
+        expect(p.locator("#key")).to_be_focused()
+
+    @unittest.skipUnless(CACHE, "Requires the local verified Three.js cache")
+    def test_stage_history_rename_filters_and_display_modes(self):
+        p = self.page
+        expect(p.locator("#stageFaces")).to_contain_text("顶点", timeout=15000)
+        for mode in ("white", "wire", "original"):
+            p.click('[data-viewmode="'+mode+'"]')
+            expect(p.locator("#stageDisplay")).to_have_value(mode)
+        p.click("#gridToggle")
+        expect(p.locator(".ground")).to_be_hidden()
+        self.state["items"][0].update(name="瑞狮.glb", platform="hy3d", task="lion")
+        p.evaluate("""() => taskHistory.merge([{provider:"hy", id:"lion", model:"hy-3d-3.6",
+            updated:Date.now(), assets:[{type:"fbx",url:"https://example.invalid/lion.fbx"}]}])""")
+        p.click("#showLibrary")
+        p.click("#libOpen")
+        expect(p.locator("#stageFaces")).to_contain_text("面数    1")
+        p.once("dialog",lambda d: d.accept("金狮"))
+        p.click("#editName")
+        expect(p.locator("#fileName")).to_have_text("金狮.glb")
+        expect(p.locator("#jobList")).to_contain_text("金狮.glb")
+        p.click('[data-tab="active"]')
+        expect(p.locator("#jobList .job")).to_have_count(0)
+        p.click('[data-tab="done"]')
+        p.click("#toggleSearch")
+        p.fill("#jobSearch", "lion")
+        p.click("#jobList .job")
+        expect(p.locator("#fileName")).to_have_text("金狮.glb")
+        p.click("#downloads")
+        expect(p.locator("#selectedAssets")).to_contain_text("入库 FBX")
+        self.assertEqual(self.saves, [])
 
     def test_folder_navigation_search_and_rename(self):
         p = self.page
