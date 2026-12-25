@@ -25,7 +25,7 @@ if sys.flags.isolated:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import apply_update as updates
 from bundle import workbench_source
-from library import LibraryHandler
+from library import LibraryHandler, CONFIG, write_json
 
 API = "https://tokenhub.tencentmaas.com/v1/api/3d"
 TRIPO_API = "https://openapi.tripo3d.com/v3"
@@ -53,6 +53,26 @@ class NoRedirect(HTTPRedirectHandler):
 
 UPSTREAM = build_opener(NoRedirect())
 COS_PROXY = None
+PROXY_FILE = CONFIG / "proxy.json"
+
+
+def local_proxy(value):
+    if value == "":
+        return ""
+    if not isinstance(value, str) or not re.fullmatch(r"http://(?:127[.]0[.]0[.]1|localhost):[1-9][0-9]{0,4}/?", value):
+        raise ValueError
+    if not urlsplit(value).port:
+        raise ValueError
+    return value.rstrip("/")
+
+
+def apply_proxy(value):
+    global UPSTREAM, COS_PROXY
+    COS_PROXY = {"https": value} if value else None
+    UPSTREAM = build_opener(ProxyHandler(COS_PROXY), NoRedirect())
+    updates.OPENER = build_opener(ProxyHandler(COS_PROXY), updates.ReleaseRedirect())
+
+
 MULTIVIEW_MAX_BYTES = 8_000_000
 QUERY_TIMEOUT = 30
 SUBMIT_TIMEOUT = 120
@@ -341,6 +361,16 @@ class AppHandler(LibraryHandler, BaseHTTPRequestHandler):
             if self.path == "/local/status":
                 result = dict(version=updates.version(), supported=updates.supported(),
                               pending=updates.pending())
+                if COS_PROXY:
+                    result["proxy"] = COS_PROXY["https"]
+            elif self.path == "/local/proxy":
+                try:
+                    value = local_proxy(body.get("url"))
+                    write_json(PROXY_FILE, {"url": value})
+                    apply_proxy(value)
+                    result = dict(ok=True)
+                except (ValueError, OSError):
+                    return self.problem(400, "无法保存，请填写本机 HTTP 代理端口或留空。")
             elif not updates.supported():
                 return self.problem(400, "请使用 Windows x64 正式版。")
             elif self.path == "/local/check":
@@ -584,10 +614,12 @@ def main():
             valid = False
         if not valid:
             parser.error("--proxy must be an HTTP proxy URL with a port, e.g. http://127.0.0.1:7890")
-        global UPSTREAM, COS_PROXY
-        COS_PROXY = {"https": args.proxy}
-        UPSTREAM = build_opener(ProxyHandler(COS_PROXY), NoRedirect())
-        updates.OPENER = build_opener(ProxyHandler(COS_PROXY), updates.ReleaseRedirect())
+        apply_proxy(args.proxy)
+    elif PROXY_FILE.exists():
+        try:
+            apply_proxy(local_proxy(json.loads(PROXY_FILE.read_bytes())["url"]))
+        except (ValueError, KeyError, TypeError, OSError):
+            print("本机代理配置无效，沿用系统设置。", file=sys.stderr)
     with WorkbenchServer(("127.0.0.1", args.port), AppHandler) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         if sys.stdout is not None:

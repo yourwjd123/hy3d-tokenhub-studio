@@ -40,6 +40,10 @@ class PricingUI(unittest.TestCase):
     def mock(self, route):
         request = route.request
         path = urlsplit(request.url).path
+        if path.startswith("/viewer/"):
+            return route.fulfill(status=503)
+        if path == "/library/status":
+            return route.fulfill(json={"items": []})
         if request.url.startswith(ORIGIN + "/"):
             if path in ("/", "/tripo.js"):
                 return route.fulfill(path=ROOT / (path[1:] or "index.html"))

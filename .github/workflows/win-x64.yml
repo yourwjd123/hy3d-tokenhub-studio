@@ -52,4 +52,7 @@ jobs:
           $digest = (Get-FileHash -Algorithm SHA256 $package).Hash.ToLowerInvariant()
           $run = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
           Add-Content $notes "`n[Windows x64 构建与启动测试]($run)`n`nSHA-256 · $digest"
-          gh release create $tag $package --verify-tag --title "在线 3D 工作台 $tag · Windows x64 轻量版" --notes-file $notes --latest
+          $asset = @{name = (Split-Path $package -Leaf); size = (Get-Item $package).Length; digest = "sha256:$digest"}
+          @{tag_name = $tag; draft = $false; prerelease = $false; assets = @($asset)} |
+            ConvertTo-Json -Depth 4 | Set-Content dist/win-x64.json -Encoding utf8NoBOM
+          gh release create $tag $package dist/win-x64.json --verify-tag --title "在线 3D 工作台 $tag · Windows x64 轻量版" --notes-file $notes --latest

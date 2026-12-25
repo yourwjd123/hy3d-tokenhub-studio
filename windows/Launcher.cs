@@ -270,7 +270,7 @@ static class Launcher
                     Text = "正在启动工作台…"
                 };
                 using (var window = new Form {
-                    Text = Title, StartPosition = FormStartPosition.CenterScreen,
+                    Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Text = Title, StartPosition = FormStartPosition.CenterScreen,
                     ClientSize = new Size(390, 84), ControlBox = false,
                     FormBorderStyle = FormBorderStyle.FixedDialog
                 }) {

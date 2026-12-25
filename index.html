@@ -50,54 +50,144 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 @media(max-width:750px){.grid{grid-template-columns:1fr}main{padding:18px 14px}header{padding:24px}.card{padding:17px}}
 @media(max-width:390px){.split{grid-template-columns:1fr}}
 
+:root{color-scheme:dark;--ink:#eff0f4;--muted:#a2a8b6;--mint:#1c3932;--deep:#63efb6;--line:#363941;--bg:#15171d;--paper:#1b1d23;--fill:#252830;--pad:clamp(12px,1.2vw,22px);--gap:clamp(9px,1.45vh,17px);--head:58px;accent-color:var(--deep)}
+body{font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;min-width:740px}
+main{padding:0;max-width:none;height:100dvh;display:flex;flex-direction:column}
+header,.brand,nav,#localControls,button,[data-i],.line,.rightHead,.filebar,.dialog-head,.pair,.taskTabs,.stageTools,#stageTop,#stageBottom,.segment,#chosen{display:flex;align-items:center;gap:9px}
+header{height:var(--head);flex:none;border-bottom:1px solid var(--line);background:#191b21;border-radius:0;margin:0;padding:0 1.45vw;gap:3vw}
+svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;fill:none}
+.brand{font-size:21px;font-weight:680;white-space:nowrap}.brand svg,.fileIcon svg{width:33px;height:33px;color:var(--deep);stroke-width:1.8}
+nav{height:100%;gap:2vw}#localControls{margin-left:auto;gap:14px}
+.online{font-size:13px;color:#d9dce1}.online:before{content:"";display:inline-block;margin:0 8px 1px 0;height:8px;width:8px;border-radius:50%;background:var(--deep)}
+#appVersion{font-size:12px;border-right:1px solid var(--line);padding-right:16px}
+h2,h3{margin:0}h2{font-size:17px}h3{font-size:15px}h2 svg{height:20px;width:20px}
+button,input:not([type=checkbox]),select,textarea{font-weight:400;color:var(--ink);border:1px solid #3a3e47;background:var(--fill);padding:8px 11px;border-radius:7px}
+button{justify-content:center;white-space:nowrap;gap:7px}button:hover:not(:disabled){background:#323640;border-color:#555b68}
+button.primary,.cta,.segment button[aria-pressed=true]{background:var(--deep);color:#0c2320;border-color:transparent;font-weight:600}
+button.primary:hover:not(:disabled),.cta:hover:not(:disabled){background:#89ffca}
+header button,.rightHead button,.line>button,.taskTabs button,#editName,#chosen button,[data-close],#closeUpdate,#toast button{padding:4px;border:0;background:transparent;color:#cdd0da}
+header button:hover:not(:disabled),.line>button:hover:not(:disabled),.taskTabs button:hover{background:transparent;color:var(--deep)}
+nav button,#localControls button{font-size:15px}nav button,.taskTabs button{height:100%;border-radius:0;position:relative}
+nav button[aria-pressed=true],.taskTabs button[aria-pressed=true],.stageTools button[aria-pressed=true],.tool[aria-pressed=true],.line button[aria-pressed=true],a{color:var(--deep)}
+nav button[aria-pressed=true]:after,.taskTabs button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--deep)}
+.desk{flex:1;min-height:0;display:grid;grid-template-columns:clamp(268px,var(--left,24vw),34vw) minmax(0,1fr) clamp(240px,var(--right,23vw),31vw);grid-template-rows:minmax(0,1fr)}
+.desk.closed{grid-template-columns:clamp(268px,var(--left,24vw),34vw) minmax(0,1fr)}
+aside,#center{position:relative;min-width:0;display:flex;flex-direction:column;background:var(--paper)}
+#generationPanel{border-right:1px solid var(--line)}#rightPane{border-left:1px solid var(--line)}
+.splitter{position:absolute;width:7px;top:0;bottom:0;z-index:5;cursor:col-resize;touch-action:none}
+.splitter:hover,.splitter:active{background:#63efb642}#rightGrip{left:-4px}#leftGrip{right:-4px}
+*{scrollbar-width:thin;scrollbar-color:#494e59 transparent}
+#hyPanel,#tripoPanel,#workspace{display:flex;flex-direction:column;flex:1;min-height:0}
+.top-form,.form-body,.block,.pin{display:grid;gap:var(--gap);align-content:start;grid-template-columns:minmax(0,1fr)}
+.top-form{padding:var(--pad) var(--pad) var(--gap)}.line,.dialog-head,.pair{justify-content:space-between}
+#presets summary{font-weight:400;font-size:13px;color:#d7dbe1}
+#presets>div{position:absolute;z-index:8;left:var(--pad);width:min(410px,90vw);padding:18px;border:1px solid var(--line);border-radius:10px;background:#23262d;box-shadow:0 12px 50px #09091099}
+#presets summary,.advanced summary{list-style:none}
+#presets summary:after,.advanced summary:after,#downloads:after{content:"";display:inline-block;width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);margin:0 4px 3px 9px}
+.advanced summary:after{float:right;margin-top:6px}details[open]>summary:after{transform:rotate(225deg)!important}
+.segment{border-radius:8px;padding:3px;gap:4px;background:#272a32}
+.segment button{border:1px solid transparent;background:transparent;flex:1;padding:5px 9px}
+#modes button[aria-pressed=true],#resButtons button[aria-pressed=true]{color:var(--deep);border-color:#4dc597;background:#213d37}
+.form-body{padding:0 var(--pad) var(--pad);overflow:auto;flex:1}
+.field,.stack,.split{min-width:0;grid-template-columns:minmax(0,1fr)}.split{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field{font-weight:400}input[type=file]{font-size:12px}
+.block{border-top:1px solid var(--line);padding-top:calc(var(--gap) + 2px);margin-top:3px}
+#urlMode,.cost button{padding:0;font-size:13px}#urlMode svg,.cost svg{width:15px;height:15px}
+.dropzone{border-radius:8px;background:#21242b;border:1px dashed #474d58;overflow:hidden}
+#pickImage{width:100%;display:grid;justify-items:center;gap:3px;min-height:clamp(74px,10vh,115px);background:transparent;border:none}
+#pickImage:hover{color:var(--deep)}#chosen{padding:8px;gap:14px}#chosen>div{flex:1;min-width:0}
+#chosenThumb{height:clamp(60px,8.5vh,108px);width:30%;object-fit:contain;border-radius:6px;background:var(--bg)}
+#chosenName,#fileName,.job b{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}#chosen .actions{justify-content:space-between;margin-top:5px}
+.parameters{gap:clamp(7px,1.15vh,14px)}
+.pair{background:var(--fill);border:1px solid var(--line);border-radius:8px;padding:4px 10px 4px 13px;min-height:clamp(39px,5.2vh,51px);color:#ced1dc;white-space:nowrap}
+.pair select{width:auto;padding:3px 0;text-align:right;border:0;background:var(--fill)}
+#resButtons{background:#191b21;padding:2px;gap:2px}#resButtons button{padding:2px .65vw;font-size:13px}
+.advanced{padding:5px 2px}.advanced summary{font-weight:500}
+.pin{padding:var(--gap) var(--pad) var(--pad);border-top:1px solid var(--line)}
+.cost{gap:3px}.cost strong{color:var(--deep);font-size:clamp(13px,1.02vw,17px);font-weight:600;text-align:right}.cost button{flex-direction:row-reverse}
+.cta{font-size:17px;min-height:clamp(41px,5.4vh,55px)}.cta svg{width:22px;height:22px}
+#center{background:var(--bg);container-type:inline-size}
+#stage{position:relative;overflow:hidden;flex:1;min-height:0;background:radial-gradient(ellipse 76% 66% at 51% 54%,#494e59,#2c3039 58%,#20232b 100%)}
+.ground{position:absolute;inset:53% 0 0;perspective:320px;mask-image:linear-gradient(transparent,#000 58%);pointer-events:none}
+.ground:before{content:"";position:absolute;inset:0 -100% -100%;background-image:linear-gradient(#bccaff21 1px,transparent 1px),linear-gradient(90deg,#bccaff21 1px,transparent 1px);background-size:55px 55px;transform:rotateX(63deg);transform-origin:50% 50%}
+#stageScene,#stageSceneNote,#draftPane{position:absolute;inset:0}
+#stageScene canvas{width:100%;height:100%;display:block}
+#stageSceneNote{display:grid;place-items:center;color:#c6cbd4;padding:18%;text-align:center;pointer-events:none}
+#stageTop,#stageBottom,.stats,#expandTasks,#axes,#progressPane{position:absolute}
+#stageTop{top:var(--pad);right:var(--pad);left:var(--pad);pointer-events:none}
+#stageTop>*{pointer-events:auto}.spacer{flex:1;pointer-events:none!important}
+.tool,.stageTools,#progressPane{background:#191c23e8;border-radius:8px;border:1px solid #40444f}
+.tool{padding:9px}.stageTools{padding:3px;gap:2px}.stageTools button{padding:5px 10px;background:transparent;border:0}
+.stageTools button[aria-pressed=true]{background:#293b3a}
+#stageBottom{bottom:var(--pad);right:var(--pad)}.stats{bottom:var(--pad);left:var(--pad);color:#c8ccd5;font-size:13px;white-space:pre-line;text-shadow:0 1px 3px #000;pointer-events:none}
+#expandTasks{top:var(--pad);right:var(--pad);color:var(--deep)}
+.closed #stage:not(:fullscreen) #stageTop{right:calc(var(--pad) + 47px)}
+#axes{width:62px;height:60px;right:var(--pad);top:90px;font:bold 13px Arial;pointer-events:none}
+#axes i{position:absolute;font-style:normal;border-radius:50%;text-align:center;line-height:20px;width:20px;background:var(--axis);color:#181a21}
+#axes i:before{content:"";position:absolute;background:var(--axis);width:2px;height:23px;left:9px;top:19px;transform-origin:top}
+#axes i:first-child{--axis:#70d997;left:21px}#axes i:nth-child(2){--axis:#ff6969;right:0;bottom:0}#axes i:last-child{--axis:#7cb1ff;bottom:0}
+#axes i:nth-child(2):before{transform:translateY(-9px) rotate(130deg)}#axes i:last-child:before{transform:translateY(-9px) rotate(-130deg)}
+#draftPane{overflow:auto;padding:80px 6% 50px;background:#22252d}
+#stage.draft :is(.ground,#stageScene,#stageViewerTools,#stageReset,#axes,.stats,#stageBottom){visibility:hidden}
+#stage.draft :is(#stageViewerTools,#stageReset){display:none}
+.submission-item:only-child{grid-column:1/-1}.submission-thumb{max-height:54vh}
+#progressPane{bottom:20px;left:50%;transform:translateX(-50%);padding:8px 15px;max-width:66%;font-size:13px}
+.filebar{padding:14px var(--pad);min-height:76px;border-top:1px solid var(--line);background:var(--paper);gap:12px}
+.fileMeta{flex:1;min-width:0}.fileMeta .actions{flex-wrap:nowrap}.fileMeta b{font-size:16px}.fileMeta small{color:var(--deep)}
+#downloads:after{margin-left:1px}#editName svg{width:15px;height:15px}
+.rightHead{padding:var(--pad) var(--pad) 4px;gap:9px}.rightHead h2{flex:1}
+#jobSearch,#jobFilters{margin:7px var(--pad);width:auto}
+.taskTabs{gap:1.6vw;height:46px;border-bottom:1px solid var(--line);padding:0 var(--pad);flex:none}
+.taskTabs button{padding:0 6px}
+#jobList{flex:1;min-height:0;overflow:auto;padding:0 var(--pad) var(--pad)}
+.day{color:var(--muted);font-size:13px;margin:17px 0 10px}
+.job{width:100%;text-align:left;gap:12px;margin-bottom:10px;padding:10px;border-radius:9px;background:#24262e}
+.job[aria-pressed=true]{background:linear-gradient(105deg,#253d38,#1e3130);border-color:#53dead}
+.job .thumb{width:clamp(48px,4.6vw,80px);aspect-ratio:1;display:grid;place-items:center;border-radius:6px;background:#323540;color:#b3b8c8;flex:none;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}.thumb svg{width:50%;height:50%}
+.job .meta{flex:1;min-width:0}.job small{display:block;margin:4px 0}.job em{font-size:12px;color:var(--deep);font-style:normal}
+.job progress{width:100%;height:4px;display:block;margin-top:5px}
+.empty{color:var(--muted);text-align:center;padding:5vh 0;font-size:13px}
+#allJobs{margin:var(--pad);padding:10px 14px}#allJobs span{margin-left:auto;font-size:18px;line-height:1}
+.card{padding:18px;border-radius:10px;margin:0 0 14px}.card h2{margin-bottom:7px}
+#libraryPanel,#pricingPanel{height:100%;overflow:auto;padding:var(--pad)}
+.closed :is(#libraryPanel,#pricingPanel){padding-top:64px}
+#libraryPanel #libScene{background:radial-gradient(#474d57,#252830)}#libraryPanel .lib-columns{gap:10px;grid-template-columns:minmax(180px,1fr) minmax(0,2.2fr)}
+#libraryPanel #libDisplay{max-width:120px}#libraryPanel button{white-space:normal}
+.asset,.actions,.card{overflow-wrap:anywhere}.asset button{white-space:normal}
+dialog{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}
+dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18px;max-height:90vh}
+.dialog-head{position:sticky;top:0;background:var(--bg);z-index:2;padding:18px 0}
+#settingsDialog{margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0}
+#proxyUrl{flex:1}.message.error,.error{color:#ffaba2;background:#412928}
+#updatePanel,#toast{position:fixed;right:18px;top:70px;z-index:10;max-width:min(440px,80vw);padding:14px 18px;box-shadow:0 10px 32px #09091066;border:1px solid #ffffff22}
+#toast{top:auto;bottom:20px;display:flex;align-items:center;gap:12px;background:#27333a;border-radius:9px;overflow-wrap:anywhere}
+#toast.error{background:#412928}#closeUpdate{float:right}#manualDownload{display:block;margin-top:6px}
+@container (max-width:680px){#libraryPanel .lib-columns{grid-template-columns:minmax(0,1fr)}#libList{max-height:156px!important}.fileIcon{display:none}.filebar{gap:5px}.filebar button{padding:7px}.stageTools button{padding:5px}.stageTools svg{display:none}}
+@container (max-width:480px){.filebar{flex-wrap:wrap}.fileMeta{flex-basis:100%}.stageTools button{font-size:12px;padding:3px}.tool{padding:6px}#stageTop{gap:3px}.stageTools{gap:0}#switchView{position:absolute;top:42px;left:0}#axes{display:none}}
+@media(max-height:810px){:root{--head:50px;--pad:13px;--gap:10px}.block{margin-top:2px;padding-top:11px}.filebar{min-height:67px;padding-block:10px}.pair{min-height:38px}.parameters{gap:8px}}
+@media(max-width:1060px){#appVersion,.online{display:none}.brand{font-size:17px}#localControls{gap:6px}header{gap:2vw}.cost strong{font-size:12px}}
 </style>
 <script type="importmap">{"imports":{"three":"/viewer/three.module.js"}}</script>
 </head>
 <body>
 <main>
-<header><h1>在线 3D 工作台</h1><p>腾讯 TokenHub 与 Tripo · 生成、预览与管理模型</p></header>
+<header>
+<div class="brand" data-i="cube">3D 工作台</div>
+<nav><button id="showGeneration" aria-pressed="true">模型生成</button><button id="showLibrary">模型库</button><button id="showPricing">费用统计</button></nav>
+<div id="localControls" hidden>
+<span class="online">本地服务正常</span><small id="appVersion"></small>
+<button id="checkUpdates" data-i="refresh" disabled>检查更新</button>
+<button id="openSettings" data-i="gear" data-open="settingsDialog">设置</button>
+<button id="exitWorkbench" title="退出工作台" aria-label="退出工作台" data-i="power" disabled></button>
+</div>
+</header>
 <div id="launch" class="card message error" hidden>Windows x64 请双击解压目录中的 Hy3D.exe 打开工作台。</div>
-<div class="actions toolbar">
-<nav class="actions" aria-label="3D 服务">
-<button id="showHy" type="button" class="primary" aria-pressed="true">混元</button>
-<button id="showTripo" type="button" aria-pressed="false">Tripo</button>
-<button id="showLibrary" type="button" aria-pressed="false">模型库</button>
-<button id="showPricing" type="button" aria-pressed="false">费用与价目</button>
-</nav>
-<div id="localControls" class="actions" hidden>
-<small id="appVersion"></small>
-<button id="checkUpdates" type="button" disabled>检查更新</button>
-<button id="exitWorkbench" type="button" disabled>退出工作台</button>
-</div>
-</div>
-<div id="updatePanel" class="message" hidden>
-<p id="updateMessage" role="status"></p>
-<div id="updateActions" class="actions" hidden>
-<button type="button" id="downloadUpdate" class="primary">下载更新</button>
-<a id="releaseNotes" target="_blank" rel="noopener noreferrer">查看 GitHub 发布说明</a>
-</div>
-</div>
-<div id="libraryPanel" hidden></div>
-<div id="pricingPanel" hidden></div>
-<div id="generationPanel">
-<section class="card" aria-labelledby="profileTitle">
-<h2 id="profileTitle">用户配置</h2>
-<div class="stack">
-<p class="sub">保存两家的密钥、参数和历史产物链接。配置只记录链接和任务信息，不包含导入图片或模型文件。</p>
-<div class="actions">
-<button id="saveProfile" type="button">保存到本机</button>
-<button id="exportProfile" type="button">导出 JSON</button>
-<button id="importProfile" type="button">导入 JSON</button>
-<button id="forgetProfile" type="button">清除本机配置和历史</button>
-</div>
-<input id="profileFile" type="file" accept=".json,application/json" hidden>
-<small>Windows 按当前用户加密本机配置。导出的 JSON 和独立的历史产物链接仍是明文，请妥善保管。</small>
-<div id="profileStatus" class="message" role="status" hidden></div>
-</div>
-</section>
-<details class="card" id="presets">
-<summary>参数预设</summary>
-<div class="stack">
+<div class="desk" id="desk">
+<aside id="generationPanel">
+<div class="top-form">
+<div class="line"><h2 data-i="tune">生成设置</h2>
+<details id="presets"><summary>预设</summary><div class="stack">
 <p class="sub">保存当前平台的生成参数和文字描述，不保存密钥、文件或输入链接。应用预设不会提交任务。</p>
 <div class="split">
 <label class="field">新预设名称<input id="presetName" maxlength="50" placeholder="例如：低面数白模"></label>
@@ -105,39 +195,23 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 </div>
 <div class="actions"><button id="addPreset">保存当前参数</button><button class="primary" id="usePreset">应用预设</button><button id="deletePreset">删除预设</button></div>
 <small id="presetMessage" role="status"></small>
+</div></details></div>
+<div class="segment"><button id="showHy" type="button" class="primary" aria-pressed="true">混元</button><button id="showTripo" type="button" aria-pressed="false">Tripo</button></div>
 </div>
-</details>
-<section class="card" id="pendingPanel" hidden>
-<h2>未完成任务</h2>
-<p class="sub">重新打开工作台时自动查询已提交的任务，不会重新提交或扣费。暂停仅在本次页面有效。</p>
-<div id="pendingList" style="overflow-wrap:anywhere"></div>
-</section>
-<details class="card" id="historyPanel">
-<summary>历史产物</summary>
-<div class="stack">
-<div class="actions"><label class="field">平台<select id="historyFilter"><option value="all">全部</option><option value="hy">混元</option><option value="tripo">Tripo</option></select></label><span class="sub" id="historyCount"></span></div>
-<p class="sub">保留最近 200 条以内的记录。按任务 ID 查询已有产物，可将其加入历史。云端链接会过期。</p>
-<p class="sub" id="historyMessage" role="status"></p>
-<div id="historyList"></div>
-<div class="actions"><button id="historyMore" type="button" hidden>显示更多</button></div>
+<div id="hyPanel">
+<div class="form-body">
+<select aria-label="混元模型" id="model"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.6-flash">Hy3D 3.6 Flash</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select>
+<section class="block input-area">
+<div class="line"><h3>输入方式</h3><button id="urlMode" data-i="link">链接</button></div>
+<div class="segment" id="modes"><button data-mode="file">单图</button><button data-mode="localMulti">多视图</button><button data-mode="text">文字</button></div>
+<span hidden><select id="mode"></select></span>
+<label class="field" id="flashStyleField" hidden>Flash 文字风格<select id="flashStyle"><option value="">默认</option><option value="qinghuaci">青花瓷</option><option value="china_style">国风</option><option value="sculpture">雕塑</option><option value="cartoon">卡通</option><option value="cyberpunk">赛博朋克</option></select></label><label id="promptField" class="field">文字描述<textarea id="prompt" maxlength="1024" placeholder="描述主体、服装和配色"></textarea></label>
+<div id="fileField" class="dropzone">
+<input id="image" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<button id="pickImage"><span data-i="upload">点击或拖入图片</span><small>JPG / PNG / WebP</small></button>
+<div id="chosen" hidden><img id="chosenThumb" alt="已选图片"><div><b id="chosenName"></b><div class="actions"><button id="replaceImage" data-i="refresh">替换图片</button><button id="removeImage" data-i="trash" title="移除图片" aria-label="移除图片"></button></div></div></div>
 </div>
-</details>
-<div class="grid" id="hyPanel">
-<div>
-<section class="card" aria-labelledby="connect">
-<h2 id="connect">连接与输入</h2>
-<div class="stack">
-<label class="field">TokenHub API Key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴腾讯 TokenHub API Key"></label>
-<div class="split">
-<label class="field">模型<select id="model"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.6-flash">Hy3D 3.6 Flash（极速版）</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
-<label class="field">输入方式<select id="mode"></select></label>
-</div>
-<label class="field" id="flashStyleField" hidden>Flash 文字风格<select id="flashStyle"><option value="">默认</option><option value="qinghuaci">青花瓷</option><option value="china_style">国风</option><option value="sculpture">雕塑</option><option value="cartoon">卡通</option><option value="cyberpunk">赛博朋克</option></select></label>
-<label id="promptField" class="field">文字描述<textarea id="prompt" maxlength="1024" placeholder="描述主体、服装和配色"></textarea></label>
-<label id="fileField" class="field">本地图片<input id="image" type="file" accept="image/png,image/jpeg,image/webp"><small>JPG、PNG 或 WebP，每边 128–5000 像素。</small></label>
-<label id="urlField" class="field"><span id="urlLabel">图片链接</span><input id="imageUrl" type="url" placeholder="https://…"></label>
-<div id="multiField" class="stack" hidden><p class="sub">至少填一个额外视角。链接须可从腾讯端访问，额外视角使用 JPG 或 PNG。</p><div id="views" class="split"></div></div>
-<div id="localMultiField" class="stack" hidden>
+<label id="urlField" class="field"><span id="urlLabel">图片链接</span><input id="imageUrl" type="url" placeholder="https://…"></label><div id="multiField" class="stack" hidden><p class="sub">至少填一个额外视角。链接须可从腾讯端访问，额外视角使用 JPG 或 PNG。</p><div id="views" class="split"></div></div><div id="localMultiField" class="stack" hidden>
 <p class="sub">每个视角选一张独立 JPG 或 PNG。正面必填，再选至少一个额外视角。文件会上传到你自己的 COS 存储桶。</p>
 <div id="hyViewsMount"><div id="sharedMulti" class="stack">
 <label class="field">正面<input id="local-front" type="file" accept="image/png,image/jpeg"></label>
@@ -163,7 +237,96 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 </div>
 </details>
 </div></div>
-<details id="cosDetails" open><summary>腾讯 COS 设置</summary><div class="stack">
+</div>
+</section>
+<section class="block parameters"><h3>输出参数</h3>
+<label class="pair">生成类型<select id="generation"></select></label>
+<div class="pair" id="resolutionField">贴图分辨率<span hidden><select id="resolution"><option value="4k">4K</option><option value="2k">2K</option><option value="8k">8K</option></select></span><div class="segment" id="resButtons"><button data-res="2k">2K</button><button data-res="4k">4K</button><button data-res="8k">8K</button></div></div>
+<label class="pair">输出格式<select id="format"><option value="">GLB（默认）</option><option value="fbx">FBX</option><option value="stl">STL</option><option value="usdz">USDZ</option></select></label>
+<details class="advanced"><summary>高级参数</summary><div class="stack">
+<label class="field" id="facesField">目标面数<input id="faces" type="number" step="1" placeholder="腾讯默认"><small id="faceNote"></small></label><label class="field" id="polyField" hidden>多边形类型<select id="polygon"><option value="triangle">三角面</option><option value="quadrilateral">四边面与三角面</option></select></label><label class="check" id="pbrField"><input id="pbr" type="checkbox">PBR 材质</label><label class="check" id="strictField"><input id="strict" type="checkbox">严格按目标面数</label>
+<div id="textureField" class="stack"><label class="field">贴图格式<select id="textureFormat"><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option></select></label><label class="check"><input id="seamless" type="checkbox">优先减少接缝</label><label class="check"><input id="lighting" type="checkbox">烘焙输入图光照</label><label class="field" id="aoField" hidden>环境光遮蔽强度<input id="ao" type="number" min="0" max="1" step="any" value="0"></label></div>
+<p class="sub" id="formatNote"></p><p class="sub" id="modelNote"></p></div></details>
+</section>
+</div>
+<div class="pin">
+    <div class="line cost"><button data-open="quoteDialog" data-i="info">预计费用</button><strong id="hyQuote"></strong></div>
+    <button class="cta" type="button" id="submit" data-i="spark">生成模型</button></div>
+</div>
+<div id="tripoPanel" hidden><div class="form-body">
+<select id="trAction"></select>
+<div class="block stack"><p class="sub" id="trDescription"></p><div id="trInputFields" class="stack"></div><div id="trViewsMount" hidden></div><div id="trLinks" class="split" hidden></div><a id="trDocs" target="_blank" rel="noopener">接口文档</a></div>
+<section class="block stack" id="trParameters"><h3>生成参数</h3><div id="trFields" class="stack"></div></section>
+</div><div class="pin">
+    <div class="line cost"><button data-open="quoteDialog" data-i="info">预计费用</button><strong id="trQuote"></strong></div>
+    <button class="cta" type="button" id="trSubmit" data-i="spark">提交任务</button></div></div>
+<div class="splitter" id="leftGrip" role="separator" aria-label="调节左栏宽度"></div>
+</aside>
+<section id="center">
+<div id="workspace">
+<div id="stage">
+<div class="ground"></div>
+<span id="stageHint" hidden></span><select id="stageDisplay" hidden><option value="original"></option><option value="white"></option><option value="wire"></option></select><div id="stageScene"><div id="stageSceneNote" role="status">正在加载工作台…</div></div>
+<div id="draftPane" hidden><div id="hySubmitPreview">
+<div class="actions submission-tools" hidden>
+<button type="button" data-view="draft" aria-pressed="true">待提交</button>
+<button type="button" data-view="submitted" aria-pressed="false">已提交</button>
+</div>
+<p class="sub submission-note" data-preview-note></p>
+<div class="submission-items" data-preview-items></div>
+</div><div id="trSubmitPreview">
+<div class="actions submission-tools" hidden>
+<button type="button" data-view="draft" aria-pressed="true">待提交</button>
+<button type="button" data-view="submitted" aria-pressed="false">已提交</button>
+</div>
+<p class="sub submission-note" data-preview-note></p>
+<div class="submission-items" data-preview-items></div>
+</div></div>
+<div id="stageTop"><div class="stageTools" id="stageViewerTools">
+<button data-viewmode="original" data-i="sphere" aria-pressed="true">材质</button>
+<button data-viewmode="white" data-i="box">白模</button>
+<button data-viewmode="wire" data-i="wire">线框</button>
+</div>
+<button id="switchView" class="tool" hidden>查看输入</button>
+<div class="spacer"></div>
+<button class="tool" id="stageReset" data-i="fit" title="适应窗口"></button>
+<button class="tool" id="fullScreen" data-i="expand" title="全屏预览"></button></div>
+<div id="axes" aria-hidden="true"><i>Y</i><i>X</i><i>Z</i></div>
+<div class="stats" id="stageFaces"></div>
+<div id="stageBottom"><button class="tool" id="centerView" data-i="target" title="重置视角"></button><button class="tool" id="gridToggle" data-i="grid" aria-pressed="true" title="地面网格"></button></div>
+<div id="progressPane" hidden></div>
+</div>
+<div class="filebar">
+<div class="fileIcon" data-i="cube"></div>
+<div class="fileMeta"><div class="actions"><b id="fileName">模型预览</b><button id="editName" hidden data-i="pen" title="重命名"></button></div><small id="fileState"></small></div>
+<button id="openFolder" data-i="folder">打开目录</button>
+<button id="downloads" data-i="download">下载</button>
+</div>
+</div>
+<div id="libraryPanel" hidden></div>
+<div id="pricingPanel" hidden></div>
+<button id="expandTasks" class="tool" data-i="panel" aria-label="展开任务记录" title="展开任务记录" hidden></button>
+</section>
+<aside id="rightPane">
+<div id="rightGrip" class="splitter" role="separator" aria-label="调节右栏宽度"></div>
+<div class="rightHead"><h2>任务记录</h2>
+<button id="toggleSearch" data-i="search" title="搜索任务"></button><button id="toggleFilters" data-i="filter" title="筛选任务"></button>
+<button id="collapseTasks" data-i="panel" title="收起任务记录" aria-label="收起任务记录"></button>
+</div>
+<input type="search" id="jobSearch" placeholder="搜索名称、模型或任务 ID" hidden>
+<div class="stack" id="jobFilters" hidden><select id="jobSource"><option value="">全部平台</option><option value="hy">混元</option><option value="tripo">Tripo</option></select>
+<label>任务日期<input type="date" id="jobDay"></label><button id="clearFilters">清除筛选</button></div>
+<div class="taskTabs"><button data-tab="all" aria-pressed="true">全部</button><button data-tab="active">进行中</button><button data-tab="done">已完成</button></div>
+<div id="jobList"></div>
+<button id="allJobs" data-open="tasksDialog" data-i="folder">查看全部任务<span>›</span></button>
+</aside>
+</div>
+<dialog class="drawer" id="settingsDialog" aria-label="工作台设置"><div class="dialog-head"><h2>工作台设置</h2><button data-close data-i="close" aria-label="关闭"></button></div>
+
+<section class="card stack">
+<h3>混元 · TokenHub</h3>
+<label class="field">TokenHub API Key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴腾讯 TokenHub API Key"></label><div class="actions"><button id="check" type="button">检测连接</button><small id="connection" role="status"></small></div>
+<details id="cosDetails"><summary>腾讯 COS 设置</summary><div class="stack">
 <div class="split">
 <label class="field">存储桶全名<input id="cosBucket" placeholder="例如 hy3d-assets-1250000000" autocomplete="off" spellcheck="false"></label>
 <label class="field">地域<input id="cosRegion" placeholder="例如 ap-guangzhou" autocomplete="off" spellcheck="false"><small>填地域代码，如广州填 ap-guangzhou。</small></label>
@@ -173,165 +336,72 @@ footer{display:flex;flex-wrap:wrap;gap:12px}
 <label class="field">会话 Token（临时密钥需要）<input id="cosToken" type="password" autocomplete="off" spellcheck="false"></label>
 <p class="sub">可使用私有桶。工作台生成有效期 24 小时的读取链接；已上传的源图可在 COS 删除或通过生命周期规则清理。</p>
 </div></details>
-</div>
-<p class="sub" id="modelNote"></p>
-</div>
+<h3>Tripo 中国站</h3>
+<label class="field">Tripo API Key<input id="trKey" type="password" autocomplete="off" spellcheck="false"></label><div class="actions"><button id="trCheck" type="button">检测连接</button><small id="trConnection" role="status"></small></div>
+<div class="actions"><button id="trBalance" type="button">查询余额</button><p class="sub" id="trBalanceNote" role="status"></p></div>
 </section>
-<section class="card" aria-labelledby="parameters">
-<h2 id="parameters">生成参数</h2>
+<section class="card stack"><h3>保存与下载</h3>
+<div class="split"><label class="field">混元文件名前缀<input id="prefix" value="hunyuan-3d" maxlength="80"></label><label class="field">Tripo 文件名前缀<input id="trPrefix" value="tripo-3d" maxlength="80"></label></div>
+<div class="actions"><button id="manageFolder" data-i="folder">模型库目录与自动保存</button></div>
+<h3>本机 HTTP 代理</h3><div class="actions"><input id="proxyUrl" placeholder="留空使用系统配置" aria-label="本机代理"><button id="applyProxy">应用</button></div>
+<small id="proxyHint">例如 http://127.0.0.1:7890</small></section>
+<section class="card" aria-labelledby="profileTitle">
+<h2 id="profileTitle">用户配置</h2>
 <div class="stack">
-<div class="split">
-<label class="field">生成方式<select id="generation"></select></label>
-<label class="field">输出格式<select id="format"><option value="">腾讯默认</option><option value="fbx">FBX</option><option value="stl">STL</option><option value="usdz">USDZ</option></select></label>
-</div>
-<p class="sub" id="formatNote"></p>
-<div class="split">
-<label class="field" id="facesField">目标面数<input id="faces" type="number" step="1" placeholder="腾讯默认"><small id="faceNote"></small></label>
-<label class="field" id="polyField" hidden>多边形类型<select id="polygon"><option value="triangle">三角面</option><option value="quadrilateral">四边面与三角面</option></select></label>
-</div>
+<p class="sub">保存两家的密钥、参数和历史产物链接。配置只记录链接和任务信息，不包含导入图片或模型文件。</p>
 <div class="actions">
-<label class="check" id="pbrField"><input id="pbr" type="checkbox">PBR 材质</label>
-<label class="check" id="strictField"><input id="strict" type="checkbox">严格按目标面数</label>
+<button id="saveProfile" type="button">保存到本机</button>
+<button id="exportProfile" type="button">导出 JSON</button>
+<button id="importProfile" type="button">导入 JSON</button>
+<button id="forgetProfile" type="button">清除本机配置和历史</button>
 </div>
-<details id="textureField"><summary>3.6 贴图选项</summary>
-<div class="stack">
-<div class="split">
-<label class="field">分辨率<select id="resolution"><option value="4k">4K</option><option value="2k">2K</option><option value="8k">8K</option></select></label>
-<label class="field">贴图格式<select id="textureFormat"><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option></select></label>
-</div>
-<div class="actions"><label class="check"><input id="seamless" type="checkbox">优先减少接缝</label><label class="check"><input id="lighting" type="checkbox">烘焙输入图光照</label></div>
-<label class="field" id="aoField" hidden>环境光遮蔽强度<input id="ao" type="number" min="0" max="1" step="any" value="0"></label>
-</div>
-</details>
+<input id="profileFile" type="file" accept=".json,application/json" hidden>
+<small>Windows 按当前用户加密本机配置。导出的 JSON 和独立的历史产物链接仍是明文，请妥善保管。</small>
+<div id="profileStatus" class="message" role="status" hidden></div>
 </div>
 </section>
-</div>
-<aside>
-<section class="card" aria-labelledby="hySubmitPreviewTitle">
-<h2 id="hySubmitPreviewTitle">提交预览</h2>
-<div id="hySubmitPreview">
-<div class="actions submission-tools" hidden>
-<button type="button" data-view="draft" aria-pressed="true">待提交</button>
-<button type="button" data-view="submitted" aria-pressed="false">已提交</button>
-</div>
-<p class="sub submission-note" data-preview-note></p>
-<div class="submission-items" data-preview-items></div>
-</div>
+
+</dialog>
+<dialog class="drawer" id="tasksDialog" aria-label="全部任务"><div class="dialog-head"><h2>全部任务</h2><button data-close data-i="close" aria-label="关闭"></button></div>
+<section class="card" id="pendingPanel" hidden>
+<h2>未完成任务</h2>
+<p class="sub">重新打开工作台时自动查询已提交的任务，不会重新提交或扣费。暂停仅在本次页面有效。</p>
+<div id="pendingList" style="overflow-wrap:anywhere"></div>
 </section>
-<section class="card" aria-labelledby="hyQuoteTitle">
-<h2 id="hyQuoteTitle">费用预估</h2>
-<div class="stack">
-<div class="message estimate" aria-live="polite">
-<strong id="hyQuote"></strong>
-<ul class="quote-items" id="hyQuoteItems"></ul><label class="field">预算次数（仅估算）<input type="number" min="1" max="10000" value="1" id="hyCount"></label><strong id="hyTotal"></strong>
-<small id="hyQuoteNote"></small>
-<small> · <a href="https://cloud.tencent.com/document/product/1823/130055/" target="_blank" rel="noopener">腾讯价目表</a> · <a href="https://cloud.tencent.com/announce/detail/2611" target="_blank" rel="noopener">3.6 调价公告</a></small>
-</div>
-<div class="actions"><button class="primary" id="submit" type="button">提交任务</button></div>
-</div>
-</section>
-<section class="card" aria-labelledby="jobs">
-<h2 id="jobs">任务状态</h2>
-<div class="stack">
-<div class="split">
+<section class="card stack"><h3>按任务 ID 查询</h3>
+<div class="segment"><button id="hyQueryTab">混元</button><button id="trQueryTab">Tripo</button></div>
+<div id="hyQueryBox" class="stack"><div class="split">
 <label class="field">查询模型<select id="queryModel"><option value="hy-3d-3.6">Hy3D 3.6</option><option value="hy-3d-3.6-flash">Hy3D 3.6 Flash（极速版）</option><option value="hy-3d-3.1">Hy3D 3.1</option><option value="hy-3d-3.0">Hy3D 3.0</option></select></label>
 <label class="field">任务 ID<input id="job" spellcheck="false" placeholder="提交后自动填入"></label>
-</div>
-<div class="actions"><button id="query" type="button">查询任务</button><button id="stop" type="button" disabled>停止轮询</button></div>
-<div id="status" class="message" role="status" aria-live="polite">等待提交任务</div>
-<small id="requestId"></small>
-<div class="actions"><button id="check" type="button">检测连接</button><small id="connection" role="status"></small></div>
-<details id="rawDetails" hidden><summary>接口响应</summary><pre id="raw"></pre></details>
-</div>
-</section>
-<section class="card" aria-labelledby="assetTitle">
-<h2 id="assetTitle">生成结果</h2>
+</div><div class="actions"><button id="query" type="button">查询任务</button><button id="stop" type="button" disabled>停止轮询</button></div><div id="status" class="message" role="status" aria-live="polite">等待提交任务</div><small id="requestId"></small><details id="rawDetails" hidden><summary>接口响应</summary><pre id="raw"></pre></details></div>
+<div id="trQueryBox" class="stack"><label class="field">任务 ID<input id="trJob" spellcheck="false" autocomplete="off" placeholder="提交后自动填入"></label><div class="actions"><button id="trQuery" type="button">查询任务</button><button id="trStop" type="button" disabled>停止轮询</button></div><div class="message" id="trStatus" role="status">等待提交任务</div><p class="sub" id="trCost"></p><p class="sub" id="trExpiry"></p></div>
+</section><details class="card" id="historyPanel">
+<summary>历史产物</summary>
 <div class="stack">
-<label class="field">文件名前缀<input id="prefix" value="hunyuan-3d" maxlength="80"></label>
-<p class="sub">「入库」保存到模型库所选目录，「下载」使用浏览器保存。默认只自动入库 GLB，可在模型库关闭。</p>
-<p class="sub" id="assetNote">任务完成后可预览和下载生成结果。</p>
-<div id="preview" hidden></div>
-<div id="assets" hidden></div>
-<small id="hyArchive" role="status"></small>
+<div class="actions"><label class="field">平台<select id="historyFilter"><option value="all">全部</option><option value="hy">混元</option><option value="tripo">Tripo</option></select></label><span class="sub" id="historyCount"></span></div>
+<p class="sub">保留最近 200 条以内的记录。按任务 ID 查询已有产物，可将其加入历史。云端链接会过期。</p>
+<p class="sub" id="historyMessage" role="status"></p>
+<div id="historyList"></div>
+<div class="actions"><button id="historyMore" type="button" hidden>显示更多</button></div>
 </div>
-</section>
-</aside>
-</div>
-<div class="grid" id="tripoPanel" hidden>
-<div>
-<section class="card" aria-labelledby="trTitle">
-<h2 id="trTitle">连接与输入</h2>
-<div class="stack">
-<label class="field">Tripo API Key<input id="trKey" type="password" autocomplete="off" spellcheck="false"></label>
-<label class="field">任务类型<select id="trAction"></select></label>
-<p class="sub" id="trDescription"></p>
-<div id="trInputFields" class="stack"></div>
-<div id="trViewsMount" hidden></div>
-<div id="trLinks" class="split" hidden></div>
-<a id="trDocs" target="_blank" rel="noopener">接口文档</a>
-</div>
-</section>
-<section class="card" id="trParameters" aria-labelledby="trParametersTitle">
-<h2 id="trParametersTitle">生成参数</h2>
-<div id="trFields" class="stack"></div>
-</section>
-</div>
-<aside>
-<section class="card" aria-labelledby="trSubmitPreviewTitle">
-<h2 id="trSubmitPreviewTitle">提交预览</h2>
-<div id="trSubmitPreview">
-<div class="actions submission-tools" hidden>
-<button type="button" data-view="draft" aria-pressed="true">待提交</button>
-<button type="button" data-view="submitted" aria-pressed="false">已提交</button>
-</div>
-<p class="sub submission-note" data-preview-note></p>
-<div class="submission-items" data-preview-items></div>
-</div>
-</section>
-<section class="card" aria-labelledby="trQuoteTitle">
-<h2 id="trQuoteTitle">费用预估</h2>
-<div class="stack">
-<div class="message estimate" aria-live="polite">
-<strong id="trQuote"></strong>
-<ul class="quote-items" id="trQuoteItems"></ul><label class="field">预算次数（仅估算）<input type="number" min="1" max="10000" value="1" id="trCount"></label><strong id="trTotal"></strong>
-<small>按本地价目估算 · <a href="https://developers.tripo3d.com/zh/pricing" target="_blank" rel="noopener">官方价目表</a></small>
-</div>
-<div class="actions"><button id="trSubmit" class="primary" type="button">提交任务</button></div>
-</div>
-</section>
-<section class="card" aria-labelledby="trJobTitle">
-<h2 id="trJobTitle">任务状态</h2>
-<div class="stack">
-<label class="field">任务 ID<input id="trJob" spellcheck="false" autocomplete="off" placeholder="提交后自动填入"></label>
-<div class="actions"><button id="trQuery" type="button">查询任务</button><button id="trStop" type="button" disabled>停止轮询</button><button id="trBalance" type="button">查询余额</button></div>
-<p class="sub" id="trBalanceNote" role="status"></p>
-<div class="actions"><button id="trCheck" type="button">检测连接</button><small id="trConnection" role="status"></small></div>
-<div class="message" id="trStatus" role="status">等待提交任务</div>
-<p class="sub" id="trCost"></p>
-<p class="sub" id="trExpiry"></p>
-</div>
-</section>
-<section class="card" aria-labelledby="trAssetTitle">
-<h2 id="trAssetTitle">生成结果</h2>
-<div class="stack">
-<label class="field">文件名前缀<input id="trPrefix" value="tripo-3d" maxlength="80"></label>
-<p class="sub">「入库」保存到模型库所选目录，「下载」使用浏览器保存。默认只自动入库 GLB，可在模型库关闭。</p>
-<p class="sub" id="trAssetNote">任务完成后可预览和下载生成结果。</p>
-<div id="trPreview" hidden></div>
-<div id="trAssets"></div>
-<small id="trArchive" role="status"></small>
-<div class="actions" id="trNext"></div>
-</div>
-</section>
-</aside>
-</div>
-</div>
-<footer aria-label="服务官网"><a href="https://console.cloud.tencent.com/tokenhub" target="_blank" rel="noopener">腾讯混元 TokenHub</a><a href="https://developers.tripo3d.com/zh" target="_blank" rel="noopener">Tripo 开发者平台</a></footer>
+</details>
+</dialog>
+<dialog class="drawer" id="resultDialog" aria-label="任务结果与下载"><div class="dialog-head"><h2>任务结果与下载</h2><button data-close data-i="close" aria-label="关闭"></button></div>
+<div id="selectedAssets"></div><section id="assetsBox" class="card stack"><h2 id="assetTitle">生成结果</h2><p class="sub" id="assetNote">任务完成后可预览和下载生成结果。</p><div id="preview" hidden></div><div id="assets" hidden></div><small id="hyArchive" role="status"></small></section><section id="trAssetsBox" class="card stack"><h2 id="trAssetTitle">生成结果</h2><p class="sub" id="trAssetNote">任务完成后可预览和下载生成结果。</p><div id="trPreview" hidden></div><div id="trAssets"></div><small id="trArchive" role="status"></small><div class="actions" id="trNext"></div></section>
+</dialog>
+<dialog class="drawer" id="quoteDialog" aria-label="费用明细"><div class="dialog-head"><h2>费用明细</h2><button data-close data-i="close" aria-label="关闭"></button></div>
+<section class="card stack" id="hyBill"><ul class="quote-items" id="hyQuoteItems"></ul><label class="field">预算次数（仅估算）<input type="number" min="1" max="10000" value="1" id="hyCount"></label><strong id="hyTotal"></strong><small id="hyQuoteNote"></small></section><section class="card stack" id="trBill"><ul class="quote-items" id="trQuoteItems"></ul><label class="field">预算次数（仅估算）<input type="number" min="1" max="10000" value="1" id="trCount"></label><strong id="trTotal"></strong></section>
+</dialog>
+<div id="updatePanel" class="message" hidden><button id="closeUpdate" data-i="close" title="关闭"></button>
+<p id="updateMessage" role="status"></p><div id="updateActions" class="actions" hidden>
+<button type="button" id="downloadUpdate" class="primary">下载更新</button>
+<a id="releaseNotes" target="_blank" rel="noopener noreferrer">查看 GitHub 发布说明</a>
+</div><a id="manualDownload" hidden target="_blank" rel="noopener noreferrer" href="https://github.com/yourwjd123/hy3d-tokenhub-studio/releases/latest">前往 GitHub 手动下载</a></div>
+<div id="toast" role="status" hidden><span></span><button data-i="close" aria-label="关闭提示"></button></div>
 <dialog id="submitImageDialog" class="preview-dialog" aria-labelledby="submitImageTitle">
 <div class="actions"><strong id="submitImageTitle">图片预览</strong><form method="dialog"><button type="submit" autofocus>关闭预览</button></form></div>
 <img alt="">
-</dialog>
-<dialog id="exitedDialog" class="preview-dialog" aria-labelledby="exitedTitle">
+</dialog><dialog id="exitedDialog" class="preview-dialog" aria-labelledby="exitedTitle">
 <h2 id="exitedTitle">工作台已退出</h2>
 <p id="exitedMessage"></p>
 </dialog>
@@ -570,6 +640,7 @@ function updateForm() {
   $("formatNote").textContent = generation === "Geometry" ? "白模默认返回 GLB。" :
     "默认返回 GLB 和 OBJ 文件组。需要 GLB 时保持默认。";
   updateHyQuote();
+  window.studioDesk?.sync();
 }
 
 function hyBillingInput() {
@@ -591,7 +662,7 @@ function updateHyQuote() {
   const items = hyQuote(input);
   const points = items.reduce((sum,[,count]) => sum+count,0);
   budget("hy",hyCreditsToCents(points));
-  $("hyQuote").textContent = `预计 ${yuan(hyCreditsToCents(points))}／次 · ${points} 积分`;
+  $("hyQuote").textContent = `${points} 积分 · ${yuan(hyCreditsToCents(points))}`;
   $("hyQuoteItems").replaceChildren(...items.map(([label,count]) => {
     const item = document.createElement("li");
     item.textContent = `${label} · ${count} 积分`;
@@ -779,6 +850,10 @@ function requestField(id,label,{optional=false,limit=4096,pattern,format}={}) {
     message = format;
   }
   if (message) {
+    if (field.closest("#settingsDialog")) {
+      if (field.closest("details")) field.closest("details").open = true;
+      window.studioDesk?.settings();
+    }
     field.focus();
     throw new Error(message);
   }
@@ -896,6 +971,7 @@ async function createPayload({mode,generation,prompt,views}) {
 }
 
 function status(message, error=false) {
+  window.studioDesk?.status(message,error);
   $("status").textContent = message;
   $("status").classList.toggle("error", error);
 }
@@ -1185,6 +1261,7 @@ async function startStudio() {
     $("generationPanel").inert = false;
   }
   initPricing();
+  initDesk();
   pendingTasks.load();
   initLocalControls(() => busy || polling || tripo.isBusy() || isLibrarySaving() || $("saveProfile").disabled);
 }

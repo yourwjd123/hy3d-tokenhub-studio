@@ -12,13 +12,14 @@ def read(name):
 def workbench_source():
     defaults = json.loads(read("pricing.json"))
     return "\n;\n".join(['"use strict"', "const DEFAULT_PRICING = " + json.dumps(defaults),
-                         read("pricing.js"), read("workbench.js"), read("studio.js"), read("library.js")])
+                         read("pricing.js"), read("workbench.js"), read("studio.js"), read("library.js"),
+                         read("lion.js"), read("desk.js")])
 
 
 def server_source():
     source = read("serve.py")
     for marker, code in [
-        ("from library import LibraryHandler", read("library.py")),
+        ("from library import LibraryHandler, CONFIG, write_json", read("library.py")),
         ("from bundle import workbench_source",
          'def workbench_source():\n    return Path(__file__).with_name("workbench.js").read_text("utf-8")'),
     ]:

@@ -73,6 +73,7 @@ function initTaskHistory(refreshTask) {
   }
 
   function render() {
+    window.studioDesk?.render();
     const provider = $("historyFilter").value;
     const filtered = sorted().filter(row => provider === "all" || row.provider === provider);
     const listing = $("historyList");
@@ -176,6 +177,7 @@ function initTaskHistory(refreshTask) {
     if (!cleaned) return;
     rows.set(id,cleaned);
     recordCost(cleaned);
+    window.studioDesk?.result(cleaned);
     archiveResult(cleaned);
     trim();
     try { save(); }
@@ -366,6 +368,7 @@ function initLocalControls(isBusy) {
 
   function message(text,error = false) {
     $("updatePanel").hidden = false;
+    $("manualDownload").hidden = !error || !supported;
     $("updatePanel").classList.toggle("error",error);
     $("updateMessage").textContent = text;
   }
@@ -430,6 +433,7 @@ function initLocalControls(isBusy) {
   run(async () => {
     const status = await request("status");
     supported = status.supported;
+    $("proxyUrl").value = status.proxy || "";
     $("appVersion").textContent = "v"+status.version;
     if (!supported) check.title = "仅 Windows x64 支持手动更新";
     if (status.pending) ready(status.pending);

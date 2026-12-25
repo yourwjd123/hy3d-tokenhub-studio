@@ -34,6 +34,10 @@ class Studio(unittest.TestCase):
     def handle(self, route):
         req = route.request
         path = urlsplit(req.url).path
+        if path.startswith("/viewer/"):
+            return route.fulfill(status=503)
+        if path == "/library/status":
+            return route.fulfill(json={"items": []})
         if not req.url.startswith(ORIGIN + "/"):
             self.errors.append(req.url)
             return route.abort()
@@ -82,6 +86,7 @@ class Studio(unittest.TestCase):
         stored = page.evaluate("localStorage.getItem(profileStorageKey)")
         self.assertNotIn("example-", stored)
         self.assertEqual(json.loads(self.vault[json.loads(stored)["data"]]), PROFILE)
+        page.click("#openSettings")
         page.fill("#trPrefix", "改名")
         page.click("#saveProfile")
         expect(page.locator("#profileStatus")).to_contain_text("加密保存")
@@ -95,6 +100,7 @@ class Studio(unittest.TestCase):
     def test_failed_encryption_preserves_original(self):
         self.unavailable = True
         self.open()
+        self.page.click("#openSettings")
         self.page.click("#saveProfile")
         expect(self.page.locator("#profileStatus")).to_contain_text("未覆盖")
         self.assertEqual(self.page.evaluate("localStorage.getItem(profileStorageKey)"), STORAGE[APP+".profile"])
@@ -106,15 +112,22 @@ class Studio(unittest.TestCase):
         p.fill("#presetName", "Tripo 重拓扑")
         p.click("#addPreset")
         p.select_option("#trAction", "generation/text-to-model")
+        p.click("#openSettings")
         p.fill("#trKey", "other-key")
+        p.keyboard.press("Escape")
+        p.click("#presets summary")
         p.click("#usePreset")
         expect(p.locator("#trAction")).to_have_value("mesh/decimate")
         expect(p.locator("#trKey")).to_have_value("other-key")
         p.click("#showHy")
+        p.click("#presets summary")
         p.fill("#presetName", "国风")
         p.click("#addPreset")
         p.select_option("#model", "hy-3d-3.0")
+        p.click("#openSettings")
         p.fill("#key", "new-token")
+        p.keyboard.press("Escape")
+        p.click("#presets summary")
         p.click("#usePreset")
         expect(p.locator("#model")).to_have_value("hy-3d-3.6-flash")
         expect(p.locator("#key")).to_have_value("new-token")

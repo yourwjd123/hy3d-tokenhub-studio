@@ -536,6 +536,7 @@ function initTripo() {
   }
 
   function setStatus(message,error=false) {
+    window.studioDesk?.status(message,error);
     $("trStatus").textContent = message;
     $("trStatus").classList.toggle("error",error);
   }
@@ -707,6 +708,7 @@ function initTripo() {
   }
 
   function rememberTask(task,id) {
+    window.studioDesk?.progress(id,task.progress);
     const submitted = submittedTasks.get(id);
     const format = String(submitted?.format || task.input?.format || task.input?.out_format || "").toLowerCase();
     const extension = /^[a-z0-9]{1,8}$/.test(format) ? format : task.type === "image_to_splat" ? "splat" : "glb";

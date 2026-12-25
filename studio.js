@@ -3,17 +3,16 @@
 function initPanels() {
   const panels = {showLibrary:"libraryPanel",showPricing:"pricingPanel"};
   function select(button) {
-    $("generationPanel").hidden = !!panels[button];
+    $("workspace").hidden = !!panels[button];
     for (const [id,panel] of Object.entries(panels)) {
       $(panel).hidden = id !== button;
       if (id === button) $(panel).dispatchEvent(new Event("studio-open"));
     }
-    for (const id of ["showHy","showTripo",...Object.keys(panels)]) {
+    for (const id of ["showGeneration",...Object.keys(panels)]) {
       $(id).setAttribute("aria-pressed",String(id === button));
-      $(id).classList.toggle("primary",id === button);
     }
   }
-  for (const id of ["showHy","showTripo",...Object.keys(panels)]) {
+  for (const id of ["showGeneration",...Object.keys(panels)]) {
     $(id).addEventListener("click",() => select(id));
   }
 }
@@ -118,6 +117,7 @@ function initPresets() {
       $("showTripo").click();
     }
     notice("已应用「"+row.name+"」。请核对输入文件后再提交。");
+    $("presets").open = false;
   });
   handle("deletePreset",rows => {
     if (!list.value || !confirm("删除预设「"+list.value+"」？")) return;
@@ -138,6 +138,7 @@ function initPendingTasks() {
   const messages = new Map();
   const key = (provider,id) => prefix + provider+"."+id;
   function render() {
+    window.studioDesk?.render();
     $("pendingPanel").hidden = !tasks.size;
     $("pendingList").replaceChildren();
     for (const [k,entry] of tasks) {
@@ -246,7 +247,7 @@ function initPendingTasks() {
     } catch { /* Storage unavailable. */ }
     render();
   }
-  return {track,finish,load,forget() {
+  return {track,finish,load,export:() => Array.from(tasks.values()),forget() {
     for (const entry of tasks.values()) finish(entry.provider,entry.id);
   }};
 }

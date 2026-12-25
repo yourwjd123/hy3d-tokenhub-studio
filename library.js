@@ -34,6 +34,7 @@ async function saveToLibrary(entry,asset,auto) {
   try {
     const data = await libraryRequest("save",{url:asset.url,name,platform,task:entry.id,auto});
     if (!data.skipped) $("libraryPanel").dispatchEvent(new Event("library-saved"));
+    if (data.item?.id) window.studioDesk?.saved(entry,data.item,auto);
     return data;
   } finally {
     libraryTransfers--;
@@ -57,6 +58,7 @@ async function archiveResult(entry) {
       if (!result.skipped) notify((result.duplicate ? "已在模型库中 · " : "已自动入库 · ")+result.item.name);
     } catch (error) {
       notify("自动入库失败。"+error.message);
+      window.studioDesk?.status("自动入库失败。"+error.message,true);
     }
   }
 }
@@ -78,7 +80,7 @@ function addLibraryActions(parent,entry,asset) {
       const result = await saveToLibrary(entry,asset,false);
       save.textContent = "查看模型库";
       save.title = result.item.name;
-      save.onclick = () => $("showLibrary").click();
+      save.onclick = () => { save.closest("dialog")?.close(); $("showLibrary").click(); };
     } catch (error) {
       save.textContent = "重试入库 "+extension.toUpperCase();
       notice.hidden = false;
@@ -131,6 +133,7 @@ function initLibrary() {
       <div class="actions lib-line">
         <h3 id="libFileTitle"></h3>
         <div class="actions">
+          <button type="button" id="libOpen">在主视图打开</button>
           <button type="button" id="libPrev">上一个</button>
           <button type="button" id="libNext">下一个</button>
         </div>
@@ -186,6 +189,8 @@ function initLibrary() {
       item.task && "任务 "+item.task].filter(Boolean).join(" · ");
     name.value = item.name.slice(0,dot);
     $("libExt").textContent = item.name.slice(dot);
+    $("libOpen").disabled = !/\.glb$/i.test(item.name);
+    $("libOpen").onclick = () => window.studioDesk.openModel(item);
     if (!renamed) viewer.show(item);
   }
 
@@ -229,6 +234,7 @@ function initLibrary() {
       auto.checked = data.auto;
       items = data.items;
       const renamed = action === "rename" && current?.id === body.id && items.find(item => item.name === body.name);
+      window.studioDesk?.library(items,renamed && body.id,renamed);
       if (renamed) search.value = "";
       render(renamed || current,!!renamed);
       if (!data.available) throw new Error("目录不可用，请重新选择文件夹。");
@@ -301,7 +307,8 @@ function releaseModel(model) {
   }
 }
 
-function createModelViewer() {
+function createModelViewer(prefix="lib") {
+  const $ = id => document.getElementById(id.replace(/^lib/,prefix));
   const container = $("libScene");
   const note = $("libSceneNote");
   const tools = $("libViewerTools");
@@ -315,13 +322,13 @@ function createModelViewer() {
     const scene = new T.Scene();
     const controls = new OrbitControls(camera,renderer.domElement);
     const white = new T.MeshStandardMaterial({color:0xf7f7f7,side:T.DoubleSide});
-    const wire = new T.MeshBasicMaterial({color:0x175a4a,wireframe:true});
+    const wire = new T.MeshBasicMaterial({color:0x63efb6,wireframe:true});
     const sunlight = new T.DirectionalLight(0xfff8ef,2.4);
     sunlight.position.set(4,6,5);
     const rim = new T.DirectionalLight(0xe2f2ff,1.9);
     rim.position.set(-4,3,-4);
     scene.add(new T.HemisphereLight(0xffffff,0xd2dce0,1.9),sunlight,rim);
-    let model,bounds;
+    let model,bounds,fit = 1.12;
     function draw() {
       if (model && container.clientWidth) renderer.render(scene,camera);
     }
@@ -337,14 +344,14 @@ function createModelViewer() {
       if (!bounds) return;
       const {center,radius} = bounds;
       const angle = Math.atan(Math.tan(camera.fov*Math.PI/360)*Math.min(camera.aspect,1));
-      const distance = 1.12*radius/Math.sin(angle);
+      const distance = fit*radius/Math.sin(angle);
       camera.near = radius/1000;
       camera.far = 100*radius;
       camera.updateProjectionMatrix();
       controls.minDistance = radius/20;
       controls.maxDistance = radius*50;
       controls.target.copy(center);
-      camera.position.set(.6,.35,1).setLength(distance).add(center);
+      camera.position.set(.44,.19,1).setLength(distance).add(center);
       controls.update();
       draw();
     }
@@ -370,13 +377,17 @@ function createModelViewer() {
       set(object) {
         const sphere = new T.Box3().setFromObject(object).getBoundingSphere(new T.Sphere());
         if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error("模型没有可显示的几何数据。");
-        let faces = 0;
+        fit = object.userData.studioSample === true && prefix === "stage" ? .83 : 1.12;
+        let faces = 0, vertices = 0;
         object.traverse(node => {
           if (!node.isMesh) return;
+          vertices += node.geometry.attributes.position.count * (node.isInstancedMesh ? node.count : 1);
           faces += Math.floor((node.geometry.index || node.geometry.attributes.position).count/3)
             * (node.isInstancedMesh ? node.count : 1);
         });
-        $("libFaces").textContent = faces.toLocaleString()+" 个三角面";
+        $("libFaces").textContent = prefix === "stage"
+          ? "面数    "+faces.toLocaleString()+"\n顶点    "+vertices.toLocaleString()
+          : faces.toLocaleString()+" 个三角面";
         resize();
         model = object;
         bounds = sphere;
@@ -389,9 +400,10 @@ function createModelViewer() {
   async function show(item) {
     active?.abort();
     viewport?.clear();
+    $("libFaces").textContent = "";
     note.hidden = false;
     tools.hidden = true;
-    $("libHint").hidden = !item || !/\.glb$/i.test(item.name);
+    $("libHint").hidden = !item || !item.sample && !/\.glb$/i.test(item.name);
     if ($("libHint").hidden) {
       note.textContent = "当前仅支持预览 GLB 文件。此文件仍可在上方重命名。";
       return;
@@ -410,30 +422,34 @@ function createModelViewer() {
         try { viewport = start(T,OrbitControls); }
         catch { throw new Error("无法初始化 WebGL。请检查浏览器的硬件加速设置。"); }
       }
-      note.textContent = "正在读取 GLB 文件…";
-      const response = await fetch("/library/file/"+encodeURIComponent(item.id),{signal,redirect:"error",mode:"same-origin"});
-      if (!response.ok) throw new Error("文件不可用。请刷新模型库。");
-      const bytes = await response.arrayBuffer();
-      const {extensionsUsed = []} = validateEmbeddedGLB(bytes);
-      const manager = new T.LoadingManager();
-      manager.setURLModifier(url => {
-        if (/^(blob:|data:)/i.test(url)) return url;
-        throw new Error("已阻止加载外部资源。");
-      });
-      const loader = new GLTFLoader(manager);
-      if (extensionsUsed.includes("KHR_draco_mesh_compression")) {
-        const {DRACOLoader} = await import("/viewer/addons/loaders/DRACOLoader.js");
-        draco = new DRACOLoader().setDecoderPath("/viewer/addons/libs/draco/gltf/").setWorkerLimit(2);
-        loader.setDRACOLoader(draco);
+      if (item.sample) {
+        object = createLion(T);
+      } else {
+        note.textContent = "正在读取 GLB 文件…";
+        const response = await fetch("/library/file/"+encodeURIComponent(item.id),{signal,redirect:"error",mode:"same-origin"});
+        if (!response.ok) throw new Error("文件不可用。请刷新模型库。");
+        const bytes = await response.arrayBuffer();
+        const {extensionsUsed = []} = validateEmbeddedGLB(bytes);
+        const manager = new T.LoadingManager();
+        manager.setURLModifier(url => {
+          if (/^(blob:|data:)/i.test(url)) return url;
+          throw new Error("已阻止加载外部资源。");
+        });
+        const loader = new GLTFLoader(manager);
+        if (extensionsUsed.includes("KHR_draco_mesh_compression")) {
+          const {DRACOLoader} = await import("/viewer/addons/loaders/DRACOLoader.js");
+          draco = new DRACOLoader().setDecoderPath("/viewer/addons/libs/draco/gltf/").setWorkerLimit(2);
+          loader.setDRACOLoader(draco);
+        }
+        if (extensionsUsed.includes("EXT_meshopt_compression")) {
+          const {MeshoptDecoder} = await import("/viewer/addons/libs/meshopt_decoder.module.js");
+          loader.setMeshoptDecoder(MeshoptDecoder);
+        }
+        if (signal.aborted) return;
+        const gltf = await loader.parseAsync(bytes,"");
+        object = gltf.scene;
+        if (signal.aborted) return;
       }
-      if (extensionsUsed.includes("EXT_meshopt_compression")) {
-        const {MeshoptDecoder} = await import("/viewer/addons/libs/meshopt_decoder.module.js");
-        loader.setMeshoptDecoder(MeshoptDecoder);
-      }
-      if (signal.aborted) return;
-      const gltf = await loader.parseAsync(bytes,"");
-      object = gltf.scene;
-      if (signal.aborted) return;
       viewport.set(object);
       object = null;
       note.hidden = true;

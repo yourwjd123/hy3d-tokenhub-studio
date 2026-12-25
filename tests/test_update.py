@@ -75,6 +75,36 @@ class UpdateTests(TestCase):
         self.assertEqual(u.apply(), 1)
         self.verify(self.old)
 
+    def test_403_uses_public_release_manifest(self):
+        from urllib.error import HTTPError
+        with mock.patch.object(u, "build_opener") as build:
+            opener = build.return_value
+            def response(data):
+                r = mock.MagicMock()
+                r.__enter__.return_value.read.return_value = data
+                return r
+            forbidden = lambda: HTTPError(u.LATEST, 403, "Forbidden", {}, None)
+            opener.open.side_effect = [forbidden(), response(json.dumps(self.info).encode()),
+                                       forbidden(), response(json.dumps(self.info).encode()), response(self.zip)]
+            self.assertTrue(u.check()["available"])
+            self.assertEqual(u.download("1.10.0"), dict(pending="1.10.0"))
+            self.assertEqual([call.args[0].full_url for call in opener.open.call_args_list[:4]],
+                             [u.LATEST, u.FALLBACK] * 2)
+        self.assertEqual(u.apply(), 0)
+        self.verify({**self.old, **self.new})
+
+    def test_fallback_still_requires_digest_and_rejects_corruption(self):
+        with mock.patch.object(u, "fetch", side_effect=[u.UpdateError("403"), json.dumps(self.info), self.zip[::-1]]):
+            with self.assertRaises(u.UpdateError):
+                u.download("1.10.0")
+        self.verify(self.old)
+
+    def test_asset_api_fallback(self):
+        self.info["assets"][0]["id"] = 123
+        with mock.patch.object(u, "fetch", side_effect=[json.dumps(self.info), u.UpdateError("403"), self.zip]) as fetch:
+            u.download("1.10.0")
+            self.assertEqual(fetch.call_args.args[0], f"https://api.github.com/repos/{u.REPO}/releases/assets/123")
+
     def test_locked_file_rolls_back(self):
         self.stage()
         write = u.write

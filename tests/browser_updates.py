@@ -85,6 +85,10 @@ class WorkbenchUpdates(unittest.TestCase):
     def mock(self, route):
         request = route.request
         path = urlsplit(request.url).path
+        if path.startswith("/viewer/"):
+            return route.fulfill(status=503)
+        if path == "/library/status":
+            return route.fulfill(json={"items": []})
         if request.url.startswith(ORIGIN + "/") and request.method == "GET" and path in (
             "/", "/workbench.js", "/tripo.js", "/updates.js"
         ):
@@ -116,7 +120,9 @@ class WorkbenchUpdates(unittest.TestCase):
         self.open_workbench()
         self.assert_restored()
         self.assertEqual(self.calls, [("/local/status", {}, None)])
+        self.page.click("#openSettings")
         self.page.fill("#trPrefix", "unsaved")
+        self.page.keyboard.press("Escape")
         self.page.click("#checkUpdates")
         expect(self.page.locator("#downloadUpdate")).to_be_visible()
         self.assertEqual(self.calls[-1], ("/local/check", {}, None))
@@ -179,6 +185,7 @@ class WorkbenchUpdates(unittest.TestCase):
             dialog.dismiss()
 
         self.page.on("dialog", cancel)
+        self.page.click("#openSettings")
         self.page.click("#saveProfile")
         self.page.click("#forgetProfile")
         self.assertEqual(dialogs, ["confirm", "confirm"])
@@ -189,12 +196,15 @@ class WorkbenchUpdates(unittest.TestCase):
         self.replies["/api/query"] = {"status": "queued"}
         self.open_workbench()
         self.page.click("#showHy")
+        self.page.click("#allJobs")
         self.page.fill("#job", "offline-only")
         self.page.click("#query")
         expect(self.page.locator("#stop")).to_be_enabled()
+        self.page.keyboard.press("Escape")
         self.page.on("dialog", lambda dialog: dialog.accept())
         self.page.click("#exitWorkbench")
         self.assertEqual(self.calls, [("/local/status", {}, None)])
+        self.page.click("#allJobs")
         self.page.click("#stop")
 
 

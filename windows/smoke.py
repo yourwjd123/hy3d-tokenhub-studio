@@ -48,12 +48,12 @@ def smoke(root):
         post("exit")
     time.sleep(2)
 
-    # Exercise the exact launcher and updater already installed by v1.2 users.
-    old_url = f"https://github.com/{updates.REPO}/releases/download/v1.2.0/{updates.PACKAGE}"
+    # Exercise the exact launcher and updater already installed by v1.3 users.
+    old_url = f"https://github.com/{updates.REPO}/releases/download/v1.3.0/{updates.PACKAGE}"
     with urlopen(old_url, timeout=30) as response:
         old = response.read(100000)
-    if hashlib.sha256(old).hexdigest() != "e4689442f4fede3aadf2f901ed6a0fe3e59959aa9749e85b7b55ee1aa44df0a1":
-        raise RuntimeError("Unexpected v1.2.0 package")
+    if hashlib.sha256(old).hexdigest() != "cb2d78e8d4236a30855b8e496f50acc10eab5dbae9edc85a9dc0d6ede9404a09":
+        raise RuntimeError("Unexpected v1.3.0 package")
     with zipfile.ZipFile(io.BytesIO(old)) as previous:
         previous.extractall(root)
     folder = root / ".update"
@@ -73,7 +73,7 @@ def smoke(root):
         raise RuntimeError("Update helper failed to restart the app")
     try:
         assert status == dict(version=updates.version(), supported=True, pending=None)
-        assert (folder / "previous/VERSION").read_text().strip() == "1.2.0"
+        assert (folder / "previous/VERSION").read_text().strip() == "1.3.0"
         assert post("unprotect", {"value": protected})["value"] == text
         assert not (folder / "transaction.json").exists()
     finally:

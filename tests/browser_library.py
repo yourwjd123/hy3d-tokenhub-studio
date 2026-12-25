@@ -60,6 +60,10 @@ class LibraryUI(unittest.TestCase):
     def mock(self, route):
         request = route.request
         path = urlsplit(request.url).path
+        if path.startswith("/viewer/") and not CACHE:
+            return route.fulfill(status=503)
+        if request.url == "https://example.invalid/view.jpg":
+            return route.fulfill(status=404)
         if request.url.startswith(ORIGIN + "/"):
             if path in ("/", "/tripo.js"):
                 return route.fulfill(path=ROOT / (path[1:] or "index.html"))
@@ -127,6 +131,7 @@ class LibraryUI(unittest.TestCase):
           ];
           taskHistory.record({provider:'tripo',id:'task-id',assets});
         }""")
+        p.click("#allJobs")
         p.click("#historyPanel summary")
         expect(p.locator("#historyMessage")).to_contain_text("已自动入库")
         self.assertEqual(len(self.saves), 1)

@@ -17,6 +17,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 ROOT = Path(__file__).resolve().parent
 REPO = "yourwjd123/hy3d-tokenhub-studio"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
+FALLBACK = f"https://github.com/{REPO}/releases/latest/download/win-x64.json"
 PACKAGE = "hy3d-tokenhub-studio-win-x64.zip"
 FILES = ("Hy3D.exe", "index.html", "tripo.js", "workbench.js", "requirements.txt",
          "README.md", "serve.py", "apply_update.py", "VERSION")
@@ -55,13 +56,16 @@ class ReleaseRedirect(HTTPRedirectHandler):
 
 def fetch(url, limit):
     # No browser headers, API credentials, local configuration or user URLs.
-    req = Request(url, headers={"User-Agent": "hy3d-tokenhub-studio"})
+    binary = "/releases/assets/" in url
+    req = Request(url, headers={"User-Agent": "hy3d-tokenhub-studio/" + version(),
+                                "Accept": "application/octet-stream" if binary else "*/*"})
     try:
         with (OPENER or build_opener(ReleaseRedirect())).open(req, timeout=30) as response:
             content = response.read(limit + 1)
     except HTTPError as error:
         error.close()
-        raise UpdateError(f"GitHub 请求失败（HTTP {error.code}），请稍后重试。") from error
+        reason = "访问受限或请求过于频繁" if error.code in (403, 429) else "请求失败"
+        raise UpdateError(f"GitHub {reason}（HTTP {error.code}）。") from error
     except (HTTPException, OSError) as error:
         raise UpdateError("无法连接 GitHub，请检查网络或代理。") from error
     if len(content) > limit:
@@ -70,7 +74,15 @@ def fetch(url, limit):
 
 
 def check():
-    data = json.loads(fetch(LATEST, 1024 * 1024))
+    try:
+        data = json.loads(fetch(LATEST, 1024 * 1024))
+    except (UpdateError, ValueError) as api_error:
+        # Download metadata via the public release URL even when api.github.com
+        # is rate limited. Both paths use exactly the same release validation.
+        try:
+            data = json.loads(fetch(FALLBACK, 16384))
+        except (UpdateError, ValueError) as error:
+            raise UpdateError(f"{api_error} 备用发布地址也不可用，请检查网络或从发布页手动下载。") from error
     if not isinstance(data, dict) or data.get("draft") is not False or data.get("prerelease") is not False:
         raise UpdateError("未找到 GitHub 正式版。")
     tag = data.get("tag_name")
@@ -89,6 +101,8 @@ def check():
                 or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)):
             raise UpdateError("最新版缺少有效的 Windows x64 安装包或 SHA-256 校验值。")
         result.update(size=size, digest=digest[7:])
+        if type(asset.get("id")) is int and asset["id"] > 0:
+            result["asset_id"] = asset["id"]
     return result
 
 
@@ -139,7 +153,13 @@ def download(expected):
     if not release["available"] or release["latest"] != expected:
         raise UpdateError("最新版本已变化，请重新检查。")
     url = f"https://github.com/{REPO}/releases/download/v{expected}/{PACKAGE}"
-    content = fetch(url, release["size"])
+    try:
+        content = fetch(url, release["size"])
+    except UpdateError:
+        if "asset_id" not in release:
+            raise
+        asset_url = f"https://api.github.com/repos/{REPO}/releases/assets/{release['asset_id']}"
+        content = fetch(asset_url, release["size"])
     unpack(content, release)
     folder = ROOT / ".update"
     folder.mkdir(exist_ok=True)

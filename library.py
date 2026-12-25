@@ -315,6 +315,14 @@ class LibraryHandler:
                             raise LibraryError("自动保存设置无效。")
                         write_json(CONFIG / "library.json", dict(folder=str(settings()[0]), auto=body["auto"]))
                     result = rename(body) if action == "rename" else status()
+            elif action == "open":
+                if os.name != "nt":
+                    raise LibraryError("请在 Windows 中打开模型目录。")
+                with STATE:
+                    folder = settings()[0]
+                    check_folder(folder)
+                    os.startfile(str(folder))
+                result = {"ok": True}
             elif action == "browse":
                 if not PICKING.acquire(blocking=False):
                     raise LibraryError("已有文件夹选择窗口，请先完成选择。")
