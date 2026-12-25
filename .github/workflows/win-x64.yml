@@ -55,4 +55,18 @@ jobs:
           $asset = @{name = (Split-Path $package -Leaf); size = (Get-Item $package).Length; digest = "sha256:$digest"}
           @{tag_name = $tag; draft = $false; prerelease = $false; assets = @($asset)} |
             ConvertTo-Json -Depth 4 | Set-Content dist/win-x64.json -Encoding utf8NoBOM
-          gh release create $tag $package dist/win-x64.json --verify-tag --title "在线 3D 工作台 $tag · Windows x64 轻量版" --notes-file $notes --latest
+          # Refresh the latest release only when an existing tag moves forward.
+          $event = Get-Content $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+          if ($event.before -match '^[0-9a-f]{40}$' -and $event.before -ne ('0' * 40)) {
+            $ref = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha'
+            $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq '.tag_name'
+            $relation = gh api "repos/$env:GITHUB_REPOSITORY/compare/$($event.before)...$env:GITHUB_SHA" --jq '.status'
+            if ($ref -cne $env:GITHUB_SHA -or $latest -cne $tag -or $relation -ne "ahead") {
+              throw "Refresh requires a forward move of the current release tag"
+            }
+            gh release upload $tag $package dist/win-x64.json --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Release asset refresh failed" }
+            gh release edit $tag --notes-file $notes
+          } else {
+            gh release create $tag $package dist/win-x64.json --verify-tag --title "在线 3D 工作台 $tag · Windows x64 轻量版" --notes-file $notes --latest
+          }

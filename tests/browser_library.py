@@ -98,6 +98,25 @@ class LibraryUI(unittest.TestCase):
         self.errors.append(request.url)
         route.abort()
 
+    def test_provider_links_stay_at_bottom(self):
+        p = self.page
+        p.set_viewport_size({"width": 1024, "height": 580})
+        links = p.locator("footer a")
+        expect(links).to_have_count(2)
+        for i, url in enumerate(["https://console.cloud.tencent.com/tokenhub",
+                                 "https://developers.tripo3d.com/zh"]):
+            expect(links.nth(i)).to_have_attribute("href", url)
+            expect(links.nth(i)).to_have_attribute("target", "_blank")
+        for action in ["showHy", "showTripo", "collapseTasks", "showLibrary", "showPricing", "expandTasks"]:
+            p.click("#"+action)
+            p.locator(".form-body:visible").evaluate("el => el.scrollTop = el.scrollHeight")
+            footer = p.locator("footer").bounding_box()
+            self.assertEqual(footer["y"] + footer["height"], 580)
+            self.assertLessEqual(footer["height"], 24)
+            for i in range(2):
+                expect(links.nth(i)).to_be_in_viewport(ratio=1)
+                links.nth(i).click(trial=True)
+
     def test_layout_reclaims_space_and_remembers_state(self):
         p = self.page
         for width, height in [(1366, 768), (1920, 1080), (1280, 620)]:

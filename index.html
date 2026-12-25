@@ -166,6 +166,11 @@ input[type=file]::file-selector-button{color:var(--ink);background:#393f4a;borde
 #desk.closed #stage:fullscreen #stageTop{right:var(--pad)}
 @media(max-height:700px){:root{--pad:10px;--gap:7px;--head:46px}.block{padding-top:7px;margin:0}.segment button{padding:3px 8px}.parameters{gap:6px}.pair{min-height:35px;padding-block:2px}#pickImage{min-height:58px;gap:0}.top-form h2{font-size:16px}#model{padding:6px 8px}.pin{padding-block:8px}.filebar{min-height:58px;padding-block:7px}}
 @media(max-width:920px){.desk:not(.closed){grid-template-columns:268px minmax(0,1fr) 205px}.rightHead{gap:4px}.rightHead h2{font-size:15px}.taskTabs{gap:2px}.job{gap:6px}.job .thumb{width:40px}}
+#generationPanel .pin{padding-bottom:0}
+footer{display:flex;align-items:center;justify-content:center;flex:none;height:24px;font-size:12px;white-space:nowrap}
+footer a{color:var(--muted);line-height:18px;padding:0 9px;text-decoration:none}
+footer a:hover,footer a:focus-visible{color:var(--deep);text-decoration:underline}
+footer a+a{box-shadow:-1px 0 var(--line)}
 </style>
 <script type="importmap">{"imports":{"three":"/viewer/three.module.js"}}</script>
 </head>
@@ -259,6 +264,7 @@ input[type=file]::file-selector-button{color:var(--ink);background:#393f4a;borde
 </div><div class="pin">
     <div class="line cost"><button data-open="quoteDialog" data-i="info">预计费用</button><strong id="trQuote"></strong></div>
     <button class="cta" type="button" id="trSubmit" data-i="spark">提交任务</button></div></div>
+<footer aria-label="服务官网"><a href="https://console.cloud.tencent.com/tokenhub" target="_blank" rel="noopener noreferrer">腾讯混元 TokenHub</a><a href="https://developers.tripo3d.com/zh" target="_blank" rel="noopener noreferrer">Tripo 开发者平台</a></footer>
 <div class="splitter" id="leftGrip" role="separator" aria-label="调节左栏宽度"></div>
 </aside>
 <section id="center">
