@@ -393,6 +393,23 @@ function createModelViewer(prefix="lib") {
       controls.update();
       draw();
     }
+    // OrbitControls r160 divides wheel deltas by an integer pixel ratio.
+    // At browser zoom below 100% that can be zero. Consume wheel events
+    // before its listener, keeping touch, rotation and pan in OrbitControls.
+    renderer.domElement.addEventListener("wheel",event => {
+      if (!model || !controls.enabled || !controls.enableZoom) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const delta = event.deltaY;
+      if (!Number.isFinite(delta) || !delta) return;
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 :
+        event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? 1 : 100;
+      const steps = Math.max(-1,Math.min(1,delta/unit));
+      const distance = controls.getDistance() * Math.pow(1.03,steps);
+      const next = Math.max(controls.minDistance,Math.min(controls.maxDistance,distance));
+      camera.position.sub(controls.target).setLength(next).add(controls.target);
+      controls.update();
+    },{capture:true,passive:false});
     controls.addEventListener("change",draw);
     $("libReset").onclick = reset;
     display.onchange = () => {

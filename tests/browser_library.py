@@ -70,7 +70,7 @@ class LibraryUI(unittest.TestCase):
             if path == "/workbench.js":
                 return route.fulfill(body=workbench_source(), content_type="text/javascript")
             if path == "/local/status":
-                return route.fulfill(json={"supported": True, "version": "1.4.0", "pending": None})
+                return route.fulfill(json={"supported": True, "version": "1.4.1", "pending": None})
             if path.startswith("/viewer/") and CACHE:
                 return route.fulfill(path=Path(CACHE) / Path(path).name, content_type="text/javascript")
             if path.startswith("/library/file/"):
@@ -97,6 +97,92 @@ class LibraryUI(unittest.TestCase):
                 return route.fulfill(json=self.state)
         self.errors.append(request.url)
         route.abort()
+
+    @unittest.skipUnless(CACHE, "Requires the verified Three.js cache")
+    def test_bounded_wheel_zoom_on_stage_and_library(self):
+        p = self.page
+        expect(p.locator("#stageFaces")).to_contain_text("顶点", timeout=15000)
+        # Observe the actual OrbitControls distances without exposing a production test hook.
+        p.evaluate("""async () => {
+          const {OrbitControls} = await import('/viewer/addons/controls/OrbitControls.js');
+          const dispatch = OrbitControls.prototype.dispatchEvent;
+          OrbitControls.prototype.dispatchEvent = function(event) {
+            this.domElement.testControls = this;
+            return dispatch.call(this,event);
+          };
+        }""")
+        self.state["items"][0].update(name="triangle.glb")
+        p.click("#showLibrary")
+        expect(p.locator("#libFaces")).to_contain_text("1 个三角面", timeout=12000)
+        for prefix in ["lib", "stage"]:
+            if prefix == "stage":
+                p.click("#libOpen")
+                expect(p.locator("#stageFaces")).to_contain_text("面数    1")
+            canvas = p.locator("#"+prefix+"Scene canvas")
+            for ratio in [.8, 1, 1.25, 2]:
+                p.evaluate("n => Object.defineProperty(window,'devicePixelRatio',{configurable:true,value:n})", ratio)
+                distances = canvas.evaluate("""el => {
+                  const c = el.testControls, start = c.getDistance();
+                  return [[-100,0],[100,0],[12000,0],[-12000,0],[3,1],[-1,2],[1,0]].map(([deltaY,deltaMode]) => {
+                    const event = new WheelEvent("wheel",{deltaY,deltaMode,cancelable:true});
+                    if (el.dispatchEvent(event)) throw new Error("wheel event not handled");
+                    return c.getDistance()/start;
+                  });
+                }""")
+                for actual, expected in zip(distances, [1/1.03,1,1.03,1,1.03,1,1.03**.01]):
+                    self.assertAlmostEqual(actual, expected, places=6)
+                p.click("#"+prefix+"Reset")
+
+    def test_multiview_files_links_and_crop_fold_independently(self):
+        p = self.page
+        p.set_viewport_size({"width": 1280, "height": 640})
+        p.click('[data-mode="localMulti"]')
+        p.set_input_files("#local-front", {"name": "front.png", "mimeType": "image/png", "buffer": b"test"})
+        p.set_input_files("#local-top", {"name": "top.png", "mimeType": "image/png", "buffer": b"test"})
+        p.click("#viewFiles summary")
+        expect(p.locator("#viewFileCount")).to_have_text("2 / 8")
+        expect(p.locator("#local-front")).to_be_hidden()
+        self.assertEqual(p.evaluate("hySubmissionInputs().views.map(v => v.file.name)"), ["front.png","top.png"])
+        p.click("#cropTools summary")
+        expect(p.locator("#cropSource")).to_be_visible()
+        expect(p.locator("#local-front")).to_be_hidden()
+        p.click("#cropTools summary")
+        p.click("#urlMode")
+        p.fill("#imageUrl", "https://example.invalid/view.jpg")
+        p.fill("#view-left", "https://example.invalid/view.jpg")
+        p.click("#multiField summary")
+        expect(p.locator("#imageUrl")).to_be_hidden()
+        expect(p.locator("#view-left")).to_be_hidden()
+        expect(p.locator("#hyLinkCount")).to_have_text("2 / 8")
+        self.assertEqual(p.evaluate("hySubmissionInputs().views.length"), 2)
+        p.click('[data-mode="file"]')
+        p.click("#urlMode")
+        expect(p.locator("#imageUrl")).to_be_visible()
+        expect(p.locator("#imageUrl")).to_have_value("https://example.invalid/view.jpg")
+        p.click("#showTripo")
+        expect(p.locator("#viewFileCount")).to_have_text("1 / 4")
+        p.click("#viewFiles summary")
+        expect(p.locator("#local-front")).to_be_visible()
+        expect(p.locator("#local-top")).to_be_hidden()
+        self.assertEqual(p.eval_on_selector("#local-front", "e => e.files[0].name"), "front.png")
+        p.click("#viewFiles summary")
+        p.click("#trLinks summary")
+        p.fill("#tr-link-left", "https://example.invalid/view.jpg")
+        p.click("#trLinks summary")
+        expect(p.locator("#trLinkCount")).to_have_text("1 / 4")
+        expect(p.locator("#tr-link-left")).to_be_hidden()
+        expect(p.locator("#trSubmitPreview .submission-item")).to_have_count(2)
+        p.select_option("#tr-view_source", "task")
+        expect(p.locator("#trLinks")).to_be_hidden()
+        expect(p.locator("#viewFiles")).to_be_hidden()
+        p.select_option("#tr-view_source", "manual")
+        p.click("#trLinks summary")
+        expect(p.locator("#tr-link-left")).to_have_value("https://example.invalid/view.jpg")
+        p.click("#showHy")
+        p.click('[data-mode="localMulti"]')
+        p.click("#viewFiles summary")
+        expect(p.locator("#local-top")).to_be_visible()
+        expect(p.locator("#viewFileCount")).to_have_text("2 / 8")
 
     def test_provider_links_stay_at_bottom(self):
         p = self.page

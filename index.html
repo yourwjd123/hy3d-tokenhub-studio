@@ -148,6 +148,8 @@ dialog{color:var(--ink);background:var(--bg);border:1px solid var(--line);border
 dialog::backdrop{background:#090b10aa}.drawer{width:min(680px,90vw);padding:0 18px;max-height:90vh}
 .dialog-head{position:sticky;top:0;background:var(--bg);z-index:2;padding:18px 0}
 #saveProfile{margin-left:auto}
+.view-group summary{padding:3px 0}
+.view-group summary small{float:right;color:var(--deep);font-size:12px;font-weight:400}
 #localViews{grid-template-columns:minmax(0,1fr);gap:7px}
 #localViews .field{grid-template-columns:44px minmax(0,1fr);align-items:center}
 input[type=file]::file-selector-button{color:var(--ink);background:#393f4a;border:0;border-radius:4px;cursor:pointer;padding:4px 7px;margin-right:7px}
@@ -215,11 +217,24 @@ footer a+a{box-shadow:-1px 0 var(--line)}
 <button id="pickImage"><span data-i="upload">点击或拖入图片</span><small>JPG / PNG / WebP</small></button>
 <div id="chosen" hidden><img id="chosenThumb" alt="已选图片"><div><b id="chosenName"></b><div class="actions"><button id="replaceImage" data-i="refresh">替换图片</button><button id="removeImage" data-i="trash" title="移除图片" aria-label="移除图片"></button></div></div></div>
 </div>
-<label id="urlField" class="field"><span id="urlLabel">图片链接</span><input id="imageUrl" type="url" placeholder="https://…"></label><div id="multiField" class="stack" hidden><p class="sub">至少填一个额外视角。链接须可从腾讯端访问，额外视角使用 JPG 或 PNG。</p><div id="views" class="split"></div></div><div id="localMultiField" class="stack" hidden>
-<p class="sub">每个视角选一张独立 JPG 或 PNG。正面必填，再选至少一个额外视角。文件会上传到你自己的 COS 存储桶。</p>
+<label id="urlField" class="field"><span id="urlLabel">图片链接</span><input id="imageUrl" type="url" placeholder="https://…"></label>
+<details id="multiField" class="view-group" hidden open>
+<summary>多视图链接<small id="hyLinkCount"></small></summary>
+<div class="stack" id="hyLinkFields">
+<p class="sub">至少填一个额外视角。链接须可从腾讯端访问，额外视角使用 JPG 或 PNG。</p>
+<div id="views" class="split"></div>
+</div>
+</details>
+<div id="localMultiField" class="stack" hidden>
 <div id="hyViewsMount"><div id="sharedMulti" class="stack">
+<details id="viewFiles" class="view-group" open>
+<summary>多视图图片<small id="viewFileCount"></small></summary>
+<div class="stack">
+<p class="sub" id="hyUploadHint">每个视角选一张独立 JPG 或 PNG。正面必填，再选至少一个额外视角。文件会上传到你自己的 COS 存储桶。</p>
 <label class="field">正面<input id="local-front" type="file" accept="image/png,image/jpeg"></label>
 <div id="localViews" class="split"></div>
+</div>
+</details>
 <details id="cropTools"><summary>从一张图手动裁出多个视角</summary>
 <div class="stack">
 <label class="field">导入三视图或多视图原图<input id="cropSource" type="file" accept="image/png,image/jpeg,image/webp"></label>
@@ -259,7 +274,7 @@ footer a+a{box-shadow:-1px 0 var(--line)}
 </div>
 <div id="tripoPanel" hidden><div class="form-body">
 <select id="trAction"></select>
-<div class="block stack"><p class="sub" id="trDescription"></p><div id="trInputFields" class="stack"></div><div id="trViewsMount" hidden></div><div id="trLinks" class="split" hidden></div><a id="trDocs" target="_blank" rel="noopener">接口文档</a></div>
+<div class="block stack"><p class="sub" id="trDescription"></p><div id="trInputFields" class="stack"></div><div id="trViewsMount" hidden></div><details id="trLinks" class="view-group" hidden><summary>多视图链接<small id="trLinkCount"></small></summary><div id="trLinkFields" class="split"></div></details><a id="trDocs" target="_blank" rel="noopener">接口文档</a></div>
 <section class="block stack" id="trParameters"><h3>生成参数</h3><div id="trFields" class="stack"></div></section>
 </div><div class="pin">
     <div class="line cost"><button data-open="quoteDialog" data-i="info">预计费用</button><strong id="trQuote"></strong></div>
@@ -620,6 +635,9 @@ function updateForm() {
   const mode = $("mode").value;
   $("promptField").hidden = mode !== "text" && generation !== "Sketch";
   $("fileField").hidden = mode !== "file";
+  // Keep the same front URL field when switching between single and multi-view.
+  if (mode === "multi") $("hyLinkFields").prepend($("urlField"));
+  else if (mode === "url") $("multiField").before($("urlField"));
   $("urlField").hidden = !["url","multi"].includes(mode);
   $("urlLabel").textContent = mode === "multi" ? "正面图片链接" : "图片链接";
   $("multiField").hidden = mode !== "multi";

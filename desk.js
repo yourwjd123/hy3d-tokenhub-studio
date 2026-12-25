@@ -130,7 +130,20 @@ function initDesk() {
     if (!e.target.closest("#presets")) $("presets").open = false;
   });
 
+  function countViews() {
+    const views = Object.keys(isTripo() ? TRIPO_VIEWS : cropViews);
+    const files = views.filter(view => $("local-"+view).files.length).length;
+    $("viewFileCount").textContent = files+" / "+views.length;
+    for (const [group,output] of [["hyLinkFields","hyLinkCount"],["trLinkFields","trLinkCount"]]) {
+      const inputs = Array.from($(group).querySelectorAll("input"));
+      $(output).textContent = inputs.filter(input => input.value.trim()).length+" / "+inputs.length;
+    }
+  }
+  $("generationPanel").addEventListener("input",event => {
+    if (event.target.closest(".view-group")) countViews();
+  });
   function sync() {
+    countViews();
     const mode = $("mode").value;
     const remote = mode === "url" || mode === "multi";
     $("urlMode").hidden = mode === "text";

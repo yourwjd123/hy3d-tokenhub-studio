@@ -522,6 +522,7 @@ function initTripo() {
     $("showTripo").setAttribute("aria-pressed",String(showingTripo));
     $("showHy").classList.toggle("primary",!showingTripo);
     $("showTripo").classList.toggle("primary",showingTripo);
+    $("hyUploadHint").hidden = showingTripo;
     const mount = $(showingTripo ? "trViewsMount" : "hyViewsMount");
     // A move preserves the selected File objects and the crop canvas.
     if ($("sharedMulti").parentElement !== mount) mount.append($("sharedMulti"));
@@ -968,7 +969,7 @@ function initTripo() {
     input.addEventListener("input",refreshPreview);
     const label = node("label",name+"链接","field");
     label.append(input);
-    $("trLinks").append(label);
+    $("trLinkFields").append(label);
   }
   showAction(action);
 
